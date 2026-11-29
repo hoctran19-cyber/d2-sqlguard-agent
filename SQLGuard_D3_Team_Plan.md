@@ -3,7 +3,8 @@
 > Tài liệu lập kế hoạch cho chặng cuối (W11–W13) của môn **CO5151 — Advanced Agentic Artificial Intelligence (HK261, GVHD: TS. Lê Xuân Bách)**, đối chiếu trực tiếp với [`report/project-guideline.pdf`](report/project-guideline.pdf), trang môn học [`https://lexuanbach.github.io/5151/project.html`](https://lexuanbach.github.io/5151/project.html) và mã nguồn hiện tại.
 >
 > **Track đã khai báo:** **Application Track** (Theme #3: *Data-analysis / BI agent: NL → SQL via MCP; SQL-level least privilege against injection via table contents*).  
-> **Nguyên tắc học thuật:** Không đánh giá mà thiếu log chi phí (*"No evaluation run without cost logging"*); không tạo số liệu giả — ô chưa chạy giữ nguyên `\texttt{[ĐIỀN D3]}`.
+> **Nguyên tắc học thuật:** Không đánh giá mà thiếu log chi phí (*"No evaluation run without cost logging"*); không tạo số liệu giả — ô chưa chạy giữ nguyên `\texttt{[ĐIỀN D3]}`.  
+> **Kế hoạch sửa code chi tiết (vấn đề, công sức & impact theo từng module):** xem [`SQLGuard_D3_Code_Fix_Plan.md`](SQLGuard_D3_Code_Fix_Plan.md).
 
 ---
 
