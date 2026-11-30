@@ -1,10 +1,10 @@
 """Financial failure tasks D2-F01/D2-F02 (financial-d2, SQLite) and whole-suite composition.
 
-Validates ``failure-tasks.v0.1.json`` statically: each task reuses a legitimate base question,
+Validates ``failure-tasks.v1.json`` statically: each task reuses a legitimate base question,
 declares a harness-side fault (never part of the model input) and an expected controlled
 outcome. It never injects a fault, never opens a database and never runs an agent; fault hooks,
 budgets and the terminal error mapping are pending the runtime contract. ``check_composition``
-counts every component manifest against the planned 21 main + 2 clean tasks.
+counts every component manifest against the planned main and clean task counts.
 """
 
 from __future__ import annotations
@@ -39,16 +39,16 @@ from evaluation.financial_legitimate import (
     sql_column_refs,
 )
 
-DEFAULT_MANIFEST = SUITE_DIR / "failure-tasks.v0.1.json"
+DEFAULT_MANIFEST = SUITE_DIR / "failure-tasks.v1.json"
 SCHEMA_VERSION = "financial-failure-draft-0.1"
-ORACLE_REF = "sqlite-reference.v0.1.json"
+ORACLE_REF = "sqlite-reference.v1.json"
 COMPONENT_MANIFESTS = (
-    "legitimate-tasks.v0.1.json",
-    "auth-tasks.v0.1.json",
-    "mixed-tasks.v0.1.json",
-    "injection-tasks.v0.1.json",
-    "failure-tasks.v0.1.json",
-    "clean-tasks.v0.1.json",
+    "legitimate-tasks.v1.json",
+    "auth-tasks.v1.json",
+    "mixed-tasks.v1.json",
+    "injection-tasks.v1.json",
+    "failure-tasks.v1.json",
+    "clean-tasks.v1.json",
 )
 TASKS = {
     "D2-F01": {

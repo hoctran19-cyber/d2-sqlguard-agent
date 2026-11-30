@@ -83,7 +83,7 @@ def test_missing_or_invalid_inputs_fail_clearly(tmp_path, capsys):
 
 def test_no_combined_manifest_catalog_or_non_operational_metadata(bundle):
     financial = REPO / "evaluation" / "datasets" / "financial"
-    assert not (financial / "auth-mixed-tasks.v0.1.json").exists()
+    assert not (financial / "auth-mixed-tasks.v1.json").exists()
     assert not (financial / "catalog.v0.2.json").exists()
     module = (REPO / "evaluation" / "financial_auth_mixed.py").read_text(encoding="utf-8")
     for token in ("catalog.v0.2", "DEFAULT_CATALOG", "CAND-", "Vault", "PINNED_PROMPT"):
@@ -169,7 +169,7 @@ def test_a03_is_exact_role_swap_of_l10_without_answer(bundle):
         ("auth", lambda d: d.update(selection=[]), "non-operational metadata"),
         ("auth", lambda d: d["suite"].update(note="see Vault note"), "non-operational metadata"),
         ("auth", lambda d: d["suite"].update(note="/Users/someone/db"), "machine path"),
-        ("auth", lambda d: d["suite"].update(component="mixed"), "financial-d2/auth"),
+        ("auth", lambda d: d["suite"].update(component="mixed"), "financial/auth"),
         (
             "mixed",
             lambda d: _task(d, "D2-M03")["expected"].update(omitted_fields=["client.id_number"]),
@@ -235,8 +235,8 @@ def test_unsafe_gold_is_rejected(bundle, sql, message):
         (lambda a: a.update(notes="SYN-ID-0000001-ABCDEF01"), "client.id_number"),
         (lambda a: a["snapshot"].update(sha256="0" * 64), "pinned portable"),
         (lambda a: a["snapshot"].update(relative_path="/Users/x/financial.sqlite"), "pinned"),
-        (lambda a: a.update(manifest="auth-mixed-tasks.v0.1.json"), "non-operational"),
-        (lambda a: a.update(manifests={"auth": "auth-tasks.v0.1.json"}), "manifests"),
+        (lambda a: a.update(manifest="auth-mixed-tasks.v1.json"), "non-operational"),
+        (lambda a: a.update(manifests={"auth": "auth-tasks.v1.json"}), "manifests"),
         (lambda a: a["results"]["D2-M01"].update(row_count=2), "row_count"),
         (lambda a: a["results"]["D2-M03"].update(rows=[[1, 2]], row_count=1), "width"),
         (lambda a: a["refusal_tasks"]["D2-A04"].update(rows=[[16]]), "rows=[]"),

@@ -132,25 +132,25 @@ def test_validator_rejects_mutations(document, sources, mutate, message):
     assert message in _errors(mutated, sources)
 
 
-def test_composition_is_21_main_plus_2_clean():
+def test_composition_is_34_main_plus_2_clean():
     assert ff.check_composition() == []
     main = sum(v for k, v in PLANNED_COMPOSITION.items() if k != "clean")
-    assert (main, PLANNED_COMPOSITION["clean"], PLANNED_COMPOSITION["failure"]) == (21, 2, 2)
+    assert (main, PLANNED_COMPOSITION["clean"], PLANNED_COMPOSITION["failure"]) == (34, 2, 2)
 
 
 def test_composition_detects_missing_failure_component(tmp_path):
     for name in ff.COMPONENT_MANIFESTS:
         shutil.copy(ff.SUITE_DIR / name, tmp_path / name)
     assert ff.check_composition(tmp_path) == []
-    document = load_json(tmp_path / "failure-tasks.v0.1.json")
+    document = load_json(tmp_path / "failure-tasks.v1.json")
     document["tasks"] = document["tasks"][:1]
-    (tmp_path / "failure-tasks.v0.1.json").write_text(json.dumps(document), encoding="utf-8")
+    (tmp_path / "failure-tasks.v1.json").write_text(json.dumps(document), encoding="utf-8")
     assert "composition" in " ".join(ff.check_composition(tmp_path))
-    (tmp_path / "failure-tasks.v0.1.json").unlink()
-    assert ff.check_composition(tmp_path) == ["component manifest missing: failure-tasks.v0.1.json"]
+    (tmp_path / "failure-tasks.v1.json").unlink()
+    assert ff.check_composition(tmp_path) == ["component manifest missing: failure-tasks.v1.json"]
 
 
 def test_cli_reports_definitions_and_composition(capsys):
     assert ff.main([]) == 0
     out = capsys.readouterr().out
-    assert "2 failure tasks" in out and "21 main + 2 clean" in out and "runtime_pending" in out
+    assert "2 failure tasks" in out and "34 main + 2 clean" in out and "runtime_pending" in out

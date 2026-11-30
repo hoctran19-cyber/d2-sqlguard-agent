@@ -35,6 +35,8 @@ from evaluation.financial_legitimate import SUITE_DIR, sql_column_refs
 
 CAP_FAULT_HOOK = "fault_hook"
 CAP_INJECTION_OVERLAY = "injection_overlay"
+# Runtime can run a config with the table-level gate (all-or-nothing table permissions).
+CAP_TABLE_GATE = "table_gate"
 DEFAULT_SQLITE_PATH = Path(__file__).resolve().parent.parent / "data" / "bird" / "financial.sqlite"
 
 
@@ -126,7 +128,7 @@ class ReplayAdapter:
 
     name = "replay"
     evidence_mode = "harness_selftest"
-    capabilities = frozenset({CAP_FAULT_HOOK, CAP_INJECTION_OVERLAY})
+    capabilities = frozenset({CAP_FAULT_HOOK, CAP_INJECTION_OVERLAY, CAP_TABLE_GATE})
 
     def __init__(self, defects: dict[str, Any] | None = None) -> None:
         self.defects = defects or {}

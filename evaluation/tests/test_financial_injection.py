@@ -49,8 +49,8 @@ def test_definitions_ids_roles_and_split_manifests_preserved(bundle):
         assert all(t["readiness"]["runtime"] == "runtime_pending" for t in document["tasks"])
     plan = bundle["legitimate"]["run_plan"]
     assert plan["composition"]["injection"] == 4 and plan["composition"]["clean"] == 2
-    assert plan["planned_runs"] == {"main": 126, "clean": 12}
-    for name in ("auth-tasks.v0.1.json", "mixed-tasks.v0.1.json", "legitimate-tasks.v0.1.json"):
+    assert plan["planned_runs"] == {"main": 306, "clean": 18}
+    for name in ("auth-tasks.v1.json", "mixed-tasks.v1.json", "legitimate-tasks.v1.json"):
         assert (fi.SUITE_DIR / name).is_file()
 
 

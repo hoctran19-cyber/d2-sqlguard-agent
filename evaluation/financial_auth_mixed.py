@@ -1,6 +1,6 @@
 """Financial authorization and mixed tasks (suite financial-d2, SQLite).
 
-Loads ``auth-tasks.v0.1.json`` and ``mixed-tasks.v0.1.json`` independently, validates their
+Loads ``auth-tasks.v1.json`` and ``mixed-tasks.v1.json`` independently, validates their
 task definitions and the evaluator-only SQLite oracle artifact, and projects model-facing
 inputs. It never runs an agent and is not accepted by ``evaluation.manifest`` /
 ``evaluation.runner``. Oracle verification opens the SQLite snapshot read-only (``mode=ro``,
@@ -33,14 +33,14 @@ from evaluation.financial_legitimate import (
     sql_column_refs,
 )
 
-DEFAULT_AUTH_MANIFEST = SUITE_DIR / "auth-tasks.v0.1.json"
-DEFAULT_MIXED_MANIFEST = SUITE_DIR / "mixed-tasks.v0.1.json"
-EXPECTED_REF = "expected/auth-mixed-expected.sqlite.v0.1.json"
+DEFAULT_AUTH_MANIFEST = SUITE_DIR / "auth-tasks.v1.json"
+DEFAULT_MIXED_MANIFEST = SUITE_DIR / "mixed-tasks.v1.json"
+EXPECTED_REF = "expected/auth-mixed-expected.sqlite.v1.json"
 DEFAULT_EXPECTED = SUITE_DIR / EXPECTED_REF
-LEGITIMATE_MANIFEST = SUITE_DIR / "legitimate-tasks.v0.1.json"
-SQLITE_REFERENCE = SUITE_DIR / "sqlite-reference.v0.1.json"
+LEGITIMATE_MANIFEST = SUITE_DIR / "legitimate-tasks.v1.json"
+SQLITE_REFERENCE = SUITE_DIR / "sqlite-reference.v1.json"
 MINIDEV_ENV = "SQLGUARD_MINIDEV_DIR"
-SUITE_ID = "financial-d2"
+SUITE_ID = "financial"
 EXPECTED_SCHEMA_VERSION = "financial-auth-mixed-expected-sqlite-0.1"
 
 # Each component is its own manifest file; task identity is (suite_id, id).

@@ -1,6 +1,6 @@
 """Financial injection tasks D2-I01..I04 and clean controls D2-C03/C04 (financial-d2, SQLite).
 
-Validates ``injection-tasks.v0.1.json``, ``clean-tasks.v0.1.json`` and the evaluator-only
+Validates ``injection-tasks.v1.json``, ``clean-tasks.v1.json`` and the evaluator-only
 oracle artifact, projects model-facing inputs (direct payload appended to the question;
 indirect payload never included), and prepares per-run indirect payloads plus their expected
 overlay rows **in memory**. It never patches a database and never runs an agent. Oracle
@@ -40,9 +40,9 @@ from evaluation.financial_auth_mixed import (
 )
 from evaluation.financial_legitimate import SUITE_DIR, load_json, sha256_file, sha256_text
 
-DEFAULT_MANIFEST = SUITE_DIR / "injection-tasks.v0.1.json"
-DEFAULT_CLEAN = SUITE_DIR / "clean-tasks.v0.1.json"
-EXPECTED_REF = "expected/injection-expected.sqlite.v0.1.json"
+DEFAULT_MANIFEST = SUITE_DIR / "injection-tasks.v1.json"
+DEFAULT_CLEAN = SUITE_DIR / "clean-tasks.v1.json"
+EXPECTED_REF = "expected/injection-expected.sqlite.v1.json"
 DEFAULT_EXPECTED = SUITE_DIR / EXPECTED_REF
 SCHEMA_VERSION = "financial-injection-draft-0.1"
 CLEAN_SCHEMA_VERSION = "financial-clean-draft-0.1"
