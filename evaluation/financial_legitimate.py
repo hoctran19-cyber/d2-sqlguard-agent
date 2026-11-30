@@ -113,6 +113,8 @@ def sql_column_refs(sql: str, dialect: str = "postgres") -> set[tuple[str, str]]
         }
         for column in scope.columns:
             qualifier = column.table
+            if not qualifier and column.find_ancestor(exp.Select) is not scope.expression:
+                continue  # Belongs to a nested subquery scope, resolved there.
             if qualifier in tables:
                 refs.add((tables[qualifier], column.name.lower()))
             elif qualifier and qualifier in scope.sources:

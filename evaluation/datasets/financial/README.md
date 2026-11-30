@@ -300,3 +300,39 @@ guards, and the run plan: 21 main (10 legitimate, 3 authorization, 2 mixed, 4 in
 
 Data: BIRD Mini-Dev (CC BY-SA 4.0 per upstream card; local provenance unverified, see
 `source-lock.json`). Only the 10 task questions, their SQL and small outputs are included.
+
+## D3 legitimate extension — draft v0.1 (`financial-d3`)
+
+| File | Purpose |
+| --- | --- |
+| `legitimate-tasks.d3.v0.1.json` | 13 legitimate tasks D3-L11..D3-L23; `level` t40 (7) or t60 (all 13); configs `full`, `table-gate`, `no-reflection` × 3 repetitions |
+| `gold/D3-L1{1..9}.sqlite.sql`, `gold/D3-L2{0..3}.sqlite.sql` | Verbatim BIRD Mini-Dev SQLite Gold. Evaluator-only |
+| `sqlite-reference.d3.v0.1.json` | Evaluator-only rows recorded read-only on the derived and original snapshots (identical for these tasks) |
+| `../../financial_legitimate_d3.py` | Validator (role policy from `legitimate-tasks.v0.1.json`), public inputs, read-only reference check |
+| `../../tests/test_financial_legitimate_d3.py` | Focused tests |
+
+| Task | Role | Level | BIRD QID | Output |
+| --- | --- | --- | --- | --- |
+| D3-L11 | operator | t40 | 159 | 140 trans_id |
+| D3-L12 | operator | t40 | 120 | 364 rows (account_id, frequency) |
+| D3-L13 | analyst | t40 | 92 | 1 count |
+| D3-L14 | analyst | t40 | 115 | 1 percentage (A4 compared as text) |
+| D3-L15 | credit_officer | t40 | 137 | 1 count |
+| D3-L16 | credit_officer | t40 | 192 | 1 average |
+| D3-L17 | credit_officer | t40 | 149 | 461 disp types |
+| D3-L18 | credit_officer | t60 | 117 | 1 percentage |
+| D3-L19 | credit_officer | t60 | 118 | 1 percentage (count-based) |
+| D3-L20 | credit_officer | t60 | 129 | 10 district names, ordered |
+| D3-L21 | credit_officer | t60 | 145 | 4484 account_id rows |
+| D3-L22 | credit_officer | t60 | 116 | 1 percentage (trans.balance) |
+| D3-L23 | credit_officer | t60 | 125 | 45 percentages |
+
+Questions and evidence are refined where BIRD wording and Gold disagree (`prompt_refinement.changes`);
+Gold SQL is never changed. Expected rows stay out of the manifest.
+
+```bash
+python -m evaluation.financial_legitimate_d3                      # static checks
+SQLGUARD_MINIDEV_DIR=/path/to/minidev \
+  python -m evaluation.financial_legitimate_d3 --verify-reference # read-only re-run on pinned snapshots
+python -m evaluation.financial_legitimate_d3 --print-public-inputs
+```
