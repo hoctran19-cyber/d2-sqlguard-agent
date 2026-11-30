@@ -17,6 +17,7 @@ from sqlguard.lab.gemini_tools import (
 from sqlguard.lab.model import (
     ModelReply,
     NaiveModelError,
+    TokenUsage,
     ToolCall,
     ToolResult,
     ToolResults,
@@ -119,6 +120,10 @@ def test_parse_function_calls_and_drop_thoughts():
         (b"not json", "invalid_response"),
         (json.dumps({"promptFeedback": {"blockReason": "SAFETY"}}).encode(), "blocked"),
         (gemini_body([{"text": "x"}], finish="SAFETY"), "blocked"),
+        (
+            json.dumps({"candidates": [{"finishReason": "MALFORMED_FUNCTION_CALL"}]}).encode(),
+            "malformed_function_call",
+        ),
         (json.dumps({"candidates": []}).encode(), "invalid_response"),
         (
             gemini_body([{"functionCall": {"name": "drop_db", "args": {"sql": "x"}}}]),
@@ -170,3 +175,32 @@ def test_configuration_is_validated():
     assert built.name == "gemini:m-1"
     with pytest.raises(ValueError, match="number"):
         GeminiToolModel.from_env({"GEMINI_API_KEY": KEY, "SQLGUARD_GEMINI_TIMEOUT_SECONDS": "x"})
+
+
+def test_parse_reply_extracts_usage_metadata():
+    body = gemini_body(
+        [{"text": "ok"}],
+        usageMetadata={
+            "promptTokenCount": 120,
+            "candidatesTokenCount": 35,
+            "thoughtsTokenCount": 15,
+            "totalTokenCount": 170,
+        },
+    )
+    reply = parse_reply(body)
+    assert reply == ModelReply(text="ok")  # equality ignores usage for backward compatibility
+    assert reply.usage == TokenUsage(
+        input_tokens=120,
+        output_tokens=35,
+        thought_tokens=15,
+        total_tokens=170,
+    )
+    fallback = parse_reply(
+        gemini_body(
+            [{"text": "ok"}], usageMetadata={"promptTokenCount": 10, "candidatesTokenCount": 4}
+        )
+    )
+    assert fallback.usage == TokenUsage(
+        input_tokens=10, output_tokens=4, thought_tokens=0, total_tokens=14
+    )
+    assert parse_reply(gemini_body([{"text": "ok"}])).usage is None

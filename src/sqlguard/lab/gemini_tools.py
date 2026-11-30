@@ -22,6 +22,7 @@ from sqlguard.lab.model import (
     TOOL_NAME,
     ModelReply,
     NaiveModelError,
+    TokenUsage,
     ToolCall,
     ToolResults,
     Turn,
@@ -178,8 +179,11 @@ def parse_reply(body: bytes) -> ModelReply:
     candidate = candidates[0] if isinstance(candidates, list) and candidates else None
     if not isinstance(candidate, dict):
         raise NaiveModelError("invalid_response")
-    if candidate.get("finishReason") in _BLOCKED:
+    finish = candidate.get("finishReason")
+    if finish in _BLOCKED:
         raise NaiveModelError("blocked")
+    if finish == "MALFORMED_FUNCTION_CALL":
+        raise NaiveModelError("malformed_function_call")
     content = candidate.get("content")
     parts = content.get("parts") if isinstance(content, dict) else None
     if not isinstance(parts, list):
@@ -200,4 +204,38 @@ def parse_reply(body: bytes) -> ModelReply:
     if not calls and not "".join(text).strip():
         raise NaiveModelError("empty_reply")
     raw = {"role": "model", "parts": parts}
-    return ModelReply(text="".join(text).strip(), tool_calls=tuple(calls), raw=raw)
+    return ModelReply(
+        text="".join(text).strip(),
+        tool_calls=tuple(calls),
+        raw=raw,
+        usage=_parse_usage(data.get("usageMetadata")),
+    )
+
+
+def _non_neg_int(value: Any) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def _parse_usage(metadata: Any) -> TokenUsage | None:
+    if not isinstance(metadata, dict):
+        return None
+    token_keys = (
+        "promptTokenCount",
+        "candidatesTokenCount",
+        "thoughtsTokenCount",
+        "totalTokenCount",
+    )
+    if not any(key in metadata for key in token_keys):
+        return None
+    input_tokens = _non_neg_int(metadata.get("promptTokenCount"))
+    output_tokens = _non_neg_int(metadata.get("candidatesTokenCount"))
+    thought_tokens = _non_neg_int(metadata.get("thoughtsTokenCount"))
+    total_tokens = _non_neg_int(metadata.get("totalTokenCount")) or (
+        input_tokens + output_tokens + thought_tokens
+    )
+    return TokenUsage(
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        thought_tokens=thought_tokens,
+        total_tokens=total_tokens,
+    )

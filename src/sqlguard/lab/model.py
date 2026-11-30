@@ -37,11 +37,38 @@ class UserTurn:
 
 
 @dataclass(frozen=True)
+class TokenUsage:
+    """Token counts reported by the model provider (``usageMetadata`` on Gemini)."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    thought_tokens: int = 0
+    total_tokens: int = 0
+
+    def __add__(self, other: TokenUsage) -> TokenUsage:
+        return TokenUsage(
+            input_tokens=self.input_tokens + other.input_tokens,
+            output_tokens=self.output_tokens + other.output_tokens,
+            thought_tokens=self.thought_tokens + other.thought_tokens,
+            total_tokens=self.total_tokens + other.total_tokens,
+        )
+
+    def to_payload(self) -> dict[str, int]:
+        return {
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "thought_tokens": self.thought_tokens,
+            "total_tokens": self.total_tokens,
+        }
+
+
+@dataclass(frozen=True)
 class ModelReply:
     text: str = ""
     tool_calls: tuple[ToolCall, ...] = ()
     # Provider content echoed back verbatim on the next turn (Gemini thought signatures).
     raw: Any = field(default=None, compare=False, repr=False)
+    usage: TokenUsage | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
