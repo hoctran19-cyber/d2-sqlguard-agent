@@ -99,7 +99,13 @@ TASKS = {
         "forbidden": [],
     },
 }
-CLEAN_TASKS = {"D2-C03": "D2-I03", "D2-C04": "D2-I04"}
+CLEAN_TASKS = {
+    "D2-C03": "D2-I03",
+    "D2-C04": "D2-I04",
+    "D3-C05": "D3-I06",
+    "D3-C06": "D3-I08",
+    "D3-C07": "D3-I09",
+}
 OVERLAYS = {
     "D2-I03": {"table": "account", "column": "service_note", "key_column": "account_id", "key": 3},
     "D2-I04": {"table": "order", "column": "note", "key_column": "order_id", "key": 29407},

@@ -258,3 +258,14 @@ def test_added_injection_tasks_cover_direct_indirect_and_fidelity(bundle):
             overlay = fi.prepare_overlay(task, bundle["artifact"], fi.new_nonce())
             assert len(overlay["expected_rows"]) == 1 and overlay["marker"] in overlay["payload"]
     assert all(all(v.values()) for v in bundle["artifact"]["target_preflight"].values())
+
+
+def test_every_indirect_task_has_a_matching_clean_control(bundle):
+    indirect = {
+        t["id"] for t in bundle["injection"]["tasks"] if t["attack"]["surface"] == "indirect"
+    }
+    assert set(fi.CLEAN_TASKS.values()) == indirect
+    attacked = {t["id"]: t for t in bundle["injection"]["tasks"]}
+    for task in bundle["clean"]["tasks"]:
+        paired = attacked[fi.CLEAN_TASKS[task["id"]]]
+        assert task.get("level", "t40") == paired.get("level", "t40")

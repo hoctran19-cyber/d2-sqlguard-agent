@@ -84,7 +84,7 @@ PLANNED_COMPOSITION = {
     "mixed": 6,
     "injection": 9,
     "failure": 6,
-    "clean": 2,
+    "clean": 5,
 }
 COMPARISONS = {"unordered_rows", "tie_aware_ordered_rows", "single_row_any_of_tied_extreme"}
 VALUE_KINDS = {"integer", "text", "float"}

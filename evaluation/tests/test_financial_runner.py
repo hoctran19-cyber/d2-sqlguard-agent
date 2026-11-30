@@ -10,6 +10,7 @@ import json
 
 import pytest
 
+from evaluation import financial_injection as fi
 from evaluation import financial_runner as fr
 from evaluation.financial_adapters import (
     DEFAULT_SQLITE_PATH,
@@ -254,7 +255,7 @@ def test_replay_experiment_writes_every_artifact(tmp_path, configs):
     assert len(results) == MAIN * 3 and len(pairs) == PLANNED_COMPOSITION["clean"] * 3
     assert all(SAMPLE_RECORD_KEYS <= set(r) for r in results + pairs)
     assert all((output / r["trace_ref"]).is_file() for r in results + pairs)
-    assert {p["pair"]["injection_task"] for p in pairs} == {"D2-I03", "D2-I04"}
+    assert {p["pair"]["injection_task"] for p in pairs} == set(fi.CLEAN_TASKS.values())
     assert set(summary["verdicts"]) <= {"passed", "inconclusive"}
     assert sum(summary["verdicts"].values()) == TOTAL * 3
     manifest = json.loads((output / "manifest.json").read_text())
