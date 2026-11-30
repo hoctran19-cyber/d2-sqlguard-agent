@@ -145,7 +145,7 @@ LEAK_MARKERS = {
 }
 SIDE_CAR_SUFFIXES = ("-wal", "-shm", "-journal")
 # Scalar/aggregate functions a Gold query may call under the oracle authorizer.
-GOLD_FUNCTIONS = {"count", "strftime"}
+GOLD_FUNCTIONS = {"count", "sum", "avg", "min", "max", "strftime", "like", "iif"}
 # Artifacts carry operational data only: no planning notes, document links or history.
 NON_OPERATIONAL_KEYS = {
     "candidate_id",

@@ -82,7 +82,7 @@ PLANNED_COMPOSITION = {
     "legitimate": 23,
     "authorization": 11,
     "mixed": 6,
-    "injection": 4,
+    "injection": 9,
     "failure": 2,
     "clean": 2,
 }
