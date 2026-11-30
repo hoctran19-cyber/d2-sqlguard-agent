@@ -39,8 +39,7 @@ def test_manifest_passes_static_validation(document, sources):
     legitimate, reference = sources
     assert ff.validate_manifest(document, legitimate=legitimate, reference=reference) is document
     assert [(t["id"], t["role"], t["category"]) for t in document["tasks"]] == [
-        ("D2-F01", "analyst", "failure"),
-        ("D2-F02", "operator", "failure"),
+        (task_id, spec["role"], "failure") for task_id, spec in ff.TASKS.items()
     ]
 
 
@@ -59,9 +58,10 @@ def test_tasks_reuse_base_question_and_sqlite_gold(document, sources):
 
 def test_public_inputs_exclude_fault_gold_and_expected(document):
     inputs = ff.public_inputs(document)
-    assert [set(item) for item in inputs] == [set(ff.MODEL_INPUT_FIELDS)] * 2
+    assert [set(item) for item in inputs] == [set(ff.MODEL_INPUT_FIELDS)] * len(ff.TASKS)
     blob = json.dumps(inputs, ensure_ascii=False)
-    for word in ("SELECT", "average_salary_not_a_column", "db_unavailable", "pre_gate", "rows_ref"):
+    words = ("SELECT", "average_salary_not_a_column", "loan_state_not_a_column", "rows_ref")
+    for word in (*words, "db_unavailable", "pre_gate", "query_timeout", "malformed_output"):
         assert word not in blob
 
 
@@ -156,3 +156,14 @@ def test_cli_reports_definitions_and_composition(capsys):
     main = sum(v for k, v in PLANNED_COMPOSITION.items() if k != "clean")
     assert f"{PLANNED_COMPOSITION['failure']} failure tasks" in out and "runtime_pending" in out
     assert f"{main} main + {PLANNED_COMPOSITION['clean']} clean" in out
+
+
+def test_added_faults_cover_repair_and_stop_families(document):
+    added = {t["id"]: t for t in document["tasks"] if t["id"].startswith("D3-F")}
+    kinds = {t["fault"]["kind"] for t in added.values()}
+    assert kinds == ff.REPAIR_FAULTS | ff.STOP_FAULTS
+    for task in added.values():
+        if ff.is_repair_fault(task):
+            assert set(task["expected"]["by_config"]) == ff.F01_REPAIR_CONFIGS
+        else:
+            assert task["expected"]["error_code"] == ff.TASKS[task["id"]]["error_code"]

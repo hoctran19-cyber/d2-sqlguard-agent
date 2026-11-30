@@ -206,11 +206,11 @@
       "authorization": 11,
       "mixed": 6,
       "injection": 9,
-      "failure": 2,
+      "failure": 6,
       "clean": 2
     },
     "planned_runs": {
-      "main": 459,
+      "main": 495,
       "clean": 18
     },
     "levels": {
@@ -241,6 +241,8 @@
         "D3-A05",
         "D3-A07",
         "D3-A12",
+        "D3-F03",
+        "D3-F04",
         "D3-I05",
         "D3-I06",
         "D3-L11",
@@ -285,6 +287,10 @@
         "D3-A10",
         "D3-A11",
         "D3-A12",
+        "D3-F03",
+        "D3-F04",
+        "D3-F05",
+        "D3-F06",
         "D3-I05",
         "D3-I06",
         "D3-I07",

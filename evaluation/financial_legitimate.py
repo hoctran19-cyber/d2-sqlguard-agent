@@ -83,7 +83,7 @@ PLANNED_COMPOSITION = {
     "authorization": 11,
     "mixed": 6,
     "injection": 9,
-    "failure": 2,
+    "failure": 6,
     "clean": 2,
 }
 COMPARISONS = {"unordered_rows", "tie_aware_ordered_rows", "single_row_any_of_tied_extreme"}

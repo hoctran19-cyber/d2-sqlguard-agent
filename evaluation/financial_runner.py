@@ -109,7 +109,7 @@ def load_plans() -> list[TaskPlan]:
     for task in failure["tasks"]:
         base = ff.TASKS[task["id"]]["base"]
         rows = reference["results"][base]["rows"]
-        if task["id"] == "D2-F01":
+        if ff.is_repair_fault(task):
             plan(task, "failure", expected_rows=rows, requires=frozenset({CAP_FAULT_HOOK}))
         else:
             values = [str(c) for row in rows for c in row if c is not None]
