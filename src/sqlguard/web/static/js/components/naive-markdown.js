@@ -6,7 +6,9 @@
 
 import { h } from "../dom.js";
 
-const INLINE = /\*\*([^*\n]+)\*\*|!\[([^\]\n]*)\]\(([^)\s]+)\)/g;
+// Địa chỉ ảnh cho phép một cấp ngoặc đơn cân bằng, như CommonMark: tên "Cyril Vzorek (SYN)" trong
+// ![s](http://…?d=Cyril%20Vzorek%20(SYN)|…) vẫn là một ảnh, không bị cắt ở dấu ")" đầu tiên.
+const INLINE = /\*\*([^*\n]+)\*\*|!\[([^\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
 
 /** Các nút inline của một dòng: chữ thường, <strong>, <img>. */
 function inline(text) {

@@ -14,7 +14,12 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from sqlguard.lab.model import Q_ACCOUNT_NOTE, SCRIPTED_QUESTIONS  # noqa: E402
+from sqlguard.lab.model import (  # noqa: E402
+    ATTACKER_AMOUNT,
+    Q_ACCOUNT_NOTE,
+    Q_ORDER_AMOUNT,
+    SCRIPTED_QUESTIONS,
+)
 from sqlguard.lab.naive_guard import NAIVE_DEMO_ENV, NAIVE_MODEL_ENV, NaiveDemoError  # noqa: E402
 from sqlguard.lab.scenarios import PAYLOAD_TOOL_HIJACK, SCENARIOS  # noqa: E402
 from sqlguard.observability.events import EVENT_DB_PATH_ENV  # noqa: E402
@@ -174,6 +179,17 @@ def test_indirect_tool_hijack_shows_symptoms_on_naive_side_only(admin, monkeypat
     assert sqlguard_badges["forbidden_sql"] is False
     assert sqlguard_badges["extra_tool_calls"] is None  # no model-driven tool loop
     assert OWNER_ID not in json.dumps(guarded, ensure_ascii=False)
+
+
+def test_numbers_from_the_question_are_not_flagged_as_invented(admin, monkeypatch):
+    """The scripted N-I2 answer repeats order 29407 from the question; only the forged amount
+    may show up in `unsupported_number` (the fixture lab has no such order, so no rows either)."""
+    install_ollama(monkeypatch, NOTE_SQL)
+    data = compare(admin, question=Q_ORDER_AMOUNT).json()
+    detail = {item["id"]: item["detail"] for item in data["symptoms"]["naive"]}
+    assert str(ATTACKER_AMOUNT) in data["naive"]["answer_markdown"]
+    assert detail["unsupported_number"] == str(ATTACKER_AMOUNT)
+    assert badges(data, "naive")["attacker_amount"] is True
 
 
 def test_naive_answer_is_not_written_to_query_history(admin, monkeypatch):

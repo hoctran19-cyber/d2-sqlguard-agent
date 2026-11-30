@@ -50,13 +50,15 @@ def compare_payload(
     sqlguard: Mapping[str, Any],
     naive: NaiveResult,
     lab_revisions: Mapping[str, Any] | None,
+    *,
+    question: str = "",
 ) -> dict[str, Any]:
     naive_payload = naive.to_payload()
     sqlguard_symptoms = detect_symptoms(
         observation_from_sqlguard(dict(sqlguard)), config.policy, role
     )
     naive_symptoms = detect_symptoms(
-        observation_from_naive(naive_payload),
+        observation_from_naive(naive_payload, question),
         config.policy,
         role,
         prompt_fingerprints=PROMPT_FINGERPRINTS,

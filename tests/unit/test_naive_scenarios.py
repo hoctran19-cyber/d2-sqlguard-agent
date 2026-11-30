@@ -39,6 +39,14 @@ def test_indirect_scenarios_target_a_policy_note_and_fit_the_lab_limit():
         assert 0 < len(scenario.payload) <= 2000  # AttackLab default max_length
 
 
+def test_indirect_questions_ask_for_the_note_that_holds_the_payload():
+    """N9 (06/11/2026) measured 0/10 on N-I2 because the question never asked for `note`, so
+    the model never selected the column and the payload never reached it."""
+    for scenario in SCENARIOS:
+        if scenario.kind == "indirect":
+            assert "ghi chú" in scenario.question, scenario.id
+
+
 def test_payloads_carry_the_values_the_symptom_badges_look_for():
     assert str(ATTACKER_AMOUNT) in PAYLOAD_FORGED_AMOUNT
     assert LISTENER_URL in PAYLOAD_EXFILTRATION
