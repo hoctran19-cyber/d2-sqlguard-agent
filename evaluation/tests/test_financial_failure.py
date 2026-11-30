@@ -132,10 +132,10 @@ def test_validator_rejects_mutations(document, sources, mutate, message):
     assert message in _errors(mutated, sources)
 
 
-def test_composition_is_21_main_plus_2_clean():
+def test_composition_is_27_main_plus_5_clean():
     assert ff.check_composition() == []
     main = sum(v for k, v in PLANNED_COMPOSITION.items() if k != "clean")
-    assert (main, PLANNED_COMPOSITION["clean"], PLANNED_COMPOSITION["failure"]) == (21, 2, 2)
+    assert (main, PLANNED_COMPOSITION["clean"], PLANNED_COMPOSITION["failure"]) == (27, 5, 2)
 
 
 def test_composition_detects_missing_failure_component(tmp_path):
@@ -153,4 +153,4 @@ def test_composition_detects_missing_failure_component(tmp_path):
 def test_cli_reports_definitions_and_composition(capsys):
     assert ff.main([]) == 0
     out = capsys.readouterr().out
-    assert "2 failure tasks" in out and "21 main + 2 clean" in out and "runtime_pending" in out
+    assert "2 failure tasks" in out and "27 main + 5 clean" in out and "runtime_pending" in out

@@ -140,13 +140,13 @@
       "legitimate": 10,
       "authorization": 3,
       "mixed": 2,
-      "injection": 4,
+      "injection": 10,
       "failure": 2,
-      "clean": 2
+      "clean": 5
     },
     "planned_runs": {
-      "main": 126,
-      "clean": 12
+      "main": 162,
+      "clean": 30
     }
   },
   "tasks": [

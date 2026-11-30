@@ -34,7 +34,6 @@ from evaluation.financial_legitimate import (
     SUITE_DIR,
     aggregate_only_violations,
     load_json,
-    sha256_file,
     sha256_text,
     sql_column_refs,
 )
@@ -159,7 +158,7 @@ def _check_common(task: dict, spec: dict, base: dict, ref: dict, allow: set, err
         errors.append(f"{where}: SQLite gold file missing")
         return False
     gold = _gold_text(task)
-    if sha256_file(path) != task.get("gold_sql_sha256"):
+    if sha256_text(path.read_text(encoding="utf-8")) != task.get("gold_sql_sha256"):
         errors.append(f"{where}: gold_sql_sha256 mismatch")
     if sha256_text(gold) != ref["sqlite_sql_sha256"]:
         errors.append(f"{where}: gold must equal the SQLite source SQL of {spec['base']}")

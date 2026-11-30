@@ -97,11 +97,11 @@ def test_public_inputs_exclude_gold_expected_and_sources(suite):
         (lambda d: d["run_plan"].update(repetitions=5), "2 configs x 3"),
         (
             lambda d: d["run_plan"]["composition"].update(authorization=2),
-            "composition must be 10/3/2/4/2",
+            "composition must be 10/3/2/10/2",
         ),
         (
             lambda d: d["run_plan"].update(planned_runs={"main": 120, "clean": 12}),
-            "planned_runs must be {'main': 126, 'clean': 12}",
+            "planned_runs must be {'main': 162, 'clean': 30}",
         ),
         (lambda d: _task(d, "D2-L05").update(comparison="ordered_rows"), "comparison"),
     ],

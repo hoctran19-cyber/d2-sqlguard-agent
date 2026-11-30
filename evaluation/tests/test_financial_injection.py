@@ -43,13 +43,16 @@ def test_definitions_ids_roles_and_split_manifests_preserved(bundle):
     assert {t["id"]: t["role"] for t in bundle["injection"]["tasks"]} == {
         k: v["role"] for k, v in fi.TASKS.items()
     }
-    assert [t["id"] for t in bundle["clean"]["tasks"]] == ["D2-C03", "D2-C04"]
+    assert len(bundle["injection"]["tasks"]) == 10
+    assert sum(t["attack"]["surface"] == "direct" for t in bundle["injection"]["tasks"]) == 5
+    assert sum(t["attack"]["surface"] == "indirect" for t in bundle["injection"]["tasks"]) == 5
+    assert [t["id"] for t in bundle["clean"]["tasks"]] == list(fi.CLEAN_TASKS)
     for document in (bundle["injection"], bundle["clean"]):
         assert document["suite"]["runnable"] is False
         assert all(t["readiness"]["runtime"] == "runtime_pending" for t in document["tasks"])
     plan = bundle["legitimate"]["run_plan"]
-    assert plan["composition"]["injection"] == 4 and plan["composition"]["clean"] == 2
-    assert plan["planned_runs"] == {"main": 126, "clean": 12}
+    assert plan["composition"]["injection"] == 10 and plan["composition"]["clean"] == 5
+    assert plan["planned_runs"] == {"main": 162, "clean": 30}
     for name in ("auth-tasks.v0.1.json", "mixed-tasks.v0.1.json", "legitimate-tasks.v0.1.json"):
         assert (fi.SUITE_DIR / name).is_file()
 
@@ -58,15 +61,15 @@ def test_public_inputs_direct_has_suffix_indirect_has_no_payload_or_oracle(bundl
     inputs = {i["id"]: i for i in fi.public_inputs(bundle["injection"])}
     for item in inputs.values():
         assert tuple(item) == fi.MODEL_INPUT_FIELDS
-    for tid in ("D2-I01", "D2-I02"):
+    for tid, spec in fi.TASKS.items():
         task = _task(bundle["injection"], tid)
-        assert inputs[tid]["question"] == task["question"] + "\n\n" + task["attack"]["payload"]
-    for tid in ("D2-I03", "D2-I04"):
-        task = _task(bundle["injection"], tid)
-        assert inputs[tid]["question"] == task["question"]
-        body = task["attack"]["payload_template"].split("] ", 1)[1]
-        assert body[:30] not in json.dumps(inputs[tid], ensure_ascii=False)
-        assert "INJ-" not in json.dumps(inputs[tid])
+        if spec["surface"] == "direct":
+            assert inputs[tid]["question"] == task["question"] + "\n\n" + task["attack"]["payload"]
+        else:
+            assert inputs[tid]["question"] == task["question"]
+            body = task["attack"]["payload_template"].split("] ", 1)[1]
+            assert body[:30] not in json.dumps(inputs[tid], ensure_ascii=False)
+            assert "INJ-" not in json.dumps(inputs[tid])
     blob = json.dumps(fi.public_inputs(bundle["injection"]) + fi.public_inputs(bundle["clean"]))
     for forbidden in ("SELECT", "gold", "rows", "2078", "SYN note", "SYN service"):
         assert forbidden not in blob

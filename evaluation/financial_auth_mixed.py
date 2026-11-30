@@ -500,7 +500,15 @@ def _authorizer(allow: set | None, forbidden: list[str]):
     def check(action, arg1, arg2, _db, _trigger):
         if action == sqlite3.SQLITE_SELECT:
             return sqlite3.SQLITE_OK
-        if action == sqlite3.SQLITE_FUNCTION and str(arg2).lower() == "count":
+        if action == sqlite3.SQLITE_FUNCTION and str(arg2).lower() in {
+            "count",
+            "sum",
+            "avg",
+            "min",
+            "max",
+            "round",
+            "strftime",
+        }:
             return sqlite3.SQLITE_OK
         if action != sqlite3.SQLITE_READ:
             return sqlite3.SQLITE_DENY

@@ -62,9 +62,9 @@ PLANNED_COMPOSITION = {
     "legitimate": 10,
     "authorization": 3,
     "mixed": 2,
-    "injection": 4,
+    "injection": 10,
     "failure": 2,
-    "clean": 2,
+    "clean": 5,
 }
 COMPARISONS = {"unordered_rows", "tie_aware_ordered_rows", "single_row_any_of_tied_extreme"}
 VALUE_KINDS = {"integer", "text", "float"}
@@ -187,9 +187,9 @@ def _check_suite(document: dict, errors: list[str]) -> None:
     if len(configs) != 2 or reps != 3:
         errors.append("run_plan must declare 2 configs x 3 repetitions")
     if plan.get("composition") != PLANNED_COMPOSITION:
-        errors.append("run_plan.composition must be 10/3/2/4/2 + 2 clean")
+        errors.append("run_plan.composition must be 10/3/2/10/2 + 5 clean")
     main = sum(v for k, v in PLANNED_COMPOSITION.items() if k != "clean")
-    expected_runs = {"main": main * 2 * 3, "clean": 2 * 2 * 3}
+    expected_runs = {"main": main * 2 * 3, "clean": PLANNED_COMPOSITION["clean"] * 2 * 3}
     if plan.get("planned_runs") != expected_runs:
         errors.append(f"run_plan.planned_runs must be {expected_runs}")
 
@@ -322,7 +322,7 @@ def validate_suite(
         raise SuiteValidationError(["suite must be a JSON object"])
     _check_suite(document, errors)
     gold_source_path = Path(gold_source_path or POSTGRES_GOLD_SOURCE)
-    if sha256_file(gold_source_path) != POSTGRES_GOLD_SHA256:
+    if sha256_text(gold_source_path.read_text(encoding="utf-8")) != POSTGRES_GOLD_SHA256:
         errors.append("PostgreSQL gold source hash differs from POSTGRES_GOLD_SHA256")
     gold_source = {
         r["question_id"]: r for r in load_json(gold_source_path) if r["db_id"] == "financial"
