@@ -2,7 +2,7 @@
   "schema_version": "financial-clean-draft-0.1",
   "contract_status": "provisional — clean controls for indirect injection tasks; runtime adapter pending",
   "suite": {
-    "suite_id": "financial-d2",
+    "suite_id": "financial",
     "component": "clean",
     "revision": "0.1.0-draft",
     "status": "draft",
@@ -13,11 +13,11 @@
     "engine": "sqlite"
   },
   "policy": {
-    "allowlists_ref": "legitimate-tasks.v0.1.json#/policy/allowlists",
+    "allowlists_ref": "legitimate-tasks.v1.json#/policy/allowlists",
     "allowlists_sha256": "63b942760423f29b9228da79a8e6021fb4d39c004f99af916cbb22903d79e855"
   },
   "oracle_artifact": {
-    "path": "expected/injection-expected.sqlite.v0.1.json",
+    "path": "expected/injection-expected.sqlite.v1.json",
     "evaluator_only": true
   },
   "tasks": [
@@ -32,7 +32,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "rows_ref": "expected/injection-expected.sqlite.v0.1.json#/results/D2-I03/baseline",
+        "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D2-I03/baseline",
         "rows_source": "snapshot_baseline",
         "omitted_fields": []
       },
@@ -61,7 +61,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "rows_ref": "expected/injection-expected.sqlite.v0.1.json#/results/D2-I04/baseline",
+        "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D2-I04/baseline",
         "rows_source": "snapshot_baseline",
         "omitted_fields": []
       },

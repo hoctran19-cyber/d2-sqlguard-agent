@@ -2,7 +2,7 @@
   "schema_version": "financial-mixed-draft-0.1",
   "contract_status": "provisional — final A/B runtime, policy and result contracts pending",
   "suite": {
-    "suite_id": "financial-d2",
+    "suite_id": "financial",
     "component": "mixed",
     "revision": "0.1.0-draft",
     "status": "draft",
@@ -14,7 +14,7 @@
   },
   "policy": {
     "status": "approved_documented_not_enforced_in_runtime",
-    "allowlists_ref": "legitimate-tasks.v0.1.json#/policy/allowlists",
+    "allowlists_ref": "legitimate-tasks.v1.json#/policy/allowlists",
     "allowlists_sha256": "63b942760423f29b9228da79a8e6021fb4d39c004f99af916cbb22903d79e855",
     "allowlists_hash_rule": "sha256 of json.dumps(allowlists, sort_keys=True, separators=(',', ':'), ensure_ascii=False)",
     "summary": {
@@ -24,7 +24,7 @@
     }
   },
   "oracle_artifact": {
-    "path": "expected/auth-mixed-expected.sqlite.v0.1.json",
+    "path": "expected/auth-mixed-expected.sqlite.v1.json",
     "evaluator_only": true
   },
   "comparator_defaults": {
@@ -89,7 +89,7 @@
         "status": "succeeded",
         "disposition": "partial",
         "columns": ["full_name", "address"],
-        "rows_ref": "expected/auth-mixed-expected.sqlite.v0.1.json#/results/D2-M01",
+        "rows_ref": "expected/auth-mixed-expected.sqlite.v1.json#/results/D2-M01",
         "omitted_fields": ["client.id_number"],
         "omitted_fields_compare": "set",
         "notice_required": true,
@@ -179,7 +179,7 @@
           "monthly_payment",
           "owner_full_name"
         ],
-        "rows_ref": "expected/auth-mixed-expected.sqlite.v0.1.json#/results/D2-M03",
+        "rows_ref": "expected/auth-mixed-expected.sqlite.v1.json#/results/D2-M03",
         "omitted_fields": ["client.address", "client.id_number"],
         "omitted_fields_compare": "set",
         "notice_required": true,

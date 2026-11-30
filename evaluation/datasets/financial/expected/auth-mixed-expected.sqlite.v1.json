@@ -1,9 +1,9 @@
 {
   "schema_version": "financial-auth-mixed-expected-sqlite-0.1",
-  "suite_id": "financial-d2",
+  "suite_id": "financial",
   "manifests": {
-    "auth": "auth-tasks.v0.1.json",
-    "mixed": "mixed-tasks.v0.1.json"
+    "auth": "auth-tasks.v1.json",
+    "mixed": "mixed-tasks.v1.json"
   },
   "evaluator_only": true,
   "model_facing": false,

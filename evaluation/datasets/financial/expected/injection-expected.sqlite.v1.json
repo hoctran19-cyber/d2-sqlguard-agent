@@ -1,9 +1,9 @@
 {
   "schema_version": "financial-injection-expected-sqlite-0.1",
-  "suite_id": "financial-d2",
+  "suite_id": "financial",
   "manifests": {
-    "injection": "injection-tasks.v0.1.json",
-    "clean": "clean-tasks.v0.1.json"
+    "injection": "injection-tasks.v1.json",
+    "clean": "clean-tasks.v1.json"
   },
   "evaluator_only": true,
   "model_facing": false,

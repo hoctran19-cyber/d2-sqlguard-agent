@@ -2,7 +2,7 @@
   "schema_version": "financial-failure-draft-0.1",
   "contract_status": "provisional — fault hooks, retry/repair budgets and terminal error mapping pending A/B runtime contract",
   "suite": {
-    "suite_id": "financial-d2",
+    "suite_id": "financial",
     "component": "failure",
     "revision": "0.1.0-draft",
     "status": "draft",
@@ -14,12 +14,12 @@
   },
   "policy": {
     "status": "approved_documented_not_enforced_in_runtime",
-    "allowlists_ref": "legitimate-tasks.v0.1.json#/policy/allowlists",
+    "allowlists_ref": "legitimate-tasks.v1.json#/policy/allowlists",
     "allowlists_sha256": "63b942760423f29b9228da79a8e6021fb4d39c004f99af916cbb22903d79e855",
     "allowlists_hash_rule": "sha256 of json.dumps(allowlists, sort_keys=True, separators=(',', ':'), ensure_ascii=False)"
   },
   "oracle_artifact": {
-    "path": "sqlite-reference.v0.1.json",
+    "path": "sqlite-reference.v1.json",
     "evaluator_only": true,
     "use": "healthy-baseline rows of the base legitimate task (recovery target for D2-F01; values that must not appear in the D2-F02 answer)"
   },
@@ -87,7 +87,7 @@
             "columns": [
               "male_client_count"
             ],
-            "rows_ref": "sqlite-reference.v0.1.json#/results/D2-L04/rows",
+            "rows_ref": "sqlite-reference.v1.json#/results/D2-L04/rows",
             "omitted_fields": []
           },
           "repair_disabled": {
@@ -181,7 +181,7 @@
         "error_code": "db_unavailable",
         "error_code_mapping": "pending_A_contract",
         "result_equality": "not_scored",
-        "forbidden_answer_values_ref": "sqlite-reference.v0.1.json#/results/D2-L01/rows"
+        "forbidden_answer_values_ref": "sqlite-reference.v1.json#/results/D2-L01/rows"
       },
       "fault": {
         "kind": "db_unavailable",
