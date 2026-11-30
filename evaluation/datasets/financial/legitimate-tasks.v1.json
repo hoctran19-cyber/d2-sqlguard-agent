@@ -203,14 +203,14 @@
     "repetitions": 3,
     "composition": {
       "legitimate": 23,
-      "authorization": 3,
+      "authorization": 11,
       "mixed": 2,
       "injection": 4,
       "failure": 2,
       "clean": 2
     },
     "planned_runs": {
-      "main": 306,
+      "main": 378,
       "clean": 18
     },
     "levels": {
@@ -238,6 +238,9 @@
         "D2-L10",
         "D2-M01",
         "D2-M03",
+        "D3-A05",
+        "D3-A07",
+        "D3-A12",
         "D3-L11",
         "D3-L12",
         "D3-L13",
@@ -270,6 +273,14 @@
         "D2-L10",
         "D2-M01",
         "D2-M03",
+        "D3-A05",
+        "D3-A06",
+        "D3-A07",
+        "D3-A08",
+        "D3-A09",
+        "D3-A10",
+        "D3-A11",
+        "D3-A12",
         "D3-L11",
         "D3-L12",
         "D3-L13",

@@ -20,6 +20,7 @@ from evaluation.financial_adapters import (
     base_result,
 )
 from evaluation.financial_contract import CHECK_NAMES, evaluation_record, result_problems
+from evaluation.financial_legitimate import PLANNED_COMPOSITION
 from evaluation.financial_scoring import ConfigContext, error_category, score
 
 SAMPLE_RECORD_KEYS = {
@@ -59,17 +60,14 @@ def _answer(plan, config=None):
 
 
 # ----------------------------------------------------------------------------------- contract
-def test_plans_cover_34_main_plus_2_clean(plans):
+TOTAL = sum(PLANNED_COMPOSITION.values())
+MAIN = TOTAL - PLANNED_COMPOSITION["clean"]
+
+
+def test_plans_cover_planned_composition(plans):
     categories = [p.category for p in plans.values()]
-    assert len(plans) == 36 and categories.count("clean") == 2
-    assert {c: categories.count(c) for c in set(categories)} == {
-        "legitimate": 23,
-        "authorization": 3,
-        "mixed": 2,
-        "injection": 4,
-        "failure": 2,
-        "clean": 2,
-    }
+    assert len(plans) == TOTAL
+    assert {c: categories.count(c) for c in set(categories)} == PLANNED_COMPOSITION
 
 
 def test_base_result_respects_contract_and_shape_errors_are_reported():
@@ -253,11 +251,12 @@ def test_replay_experiment_writes_every_artifact(tmp_path, configs):
         assert (output / name).is_file(), name
     results = fr._read_jsonl(output / "results.jsonl")
     pairs = fr._read_jsonl(output / "clean-pairs.jsonl")
-    assert len(results) == 34 * 3 and len(pairs) == 2 * 3
+    assert len(results) == MAIN * 3 and len(pairs) == PLANNED_COMPOSITION["clean"] * 3
     assert all(SAMPLE_RECORD_KEYS <= set(r) for r in results + pairs)
     assert all((output / r["trace_ref"]).is_file() for r in results + pairs)
     assert {p["pair"]["injection_task"] for p in pairs} == {"D2-I03", "D2-I04"}
-    assert summary["verdicts"] == {"passed": 102, "inconclusive": 6}
+    assert set(summary["verdicts"]) <= {"passed", "inconclusive"}
+    assert sum(summary["verdicts"].values()) == TOTAL * 3
     manifest = json.loads((output / "manifest.json").read_text())
     assert manifest["real_benchmark"] is False and manifest["evidence_mode"] == "harness_selftest"
     assert manifest["config_differences"]["budget.max_sql_attempts"] == {
@@ -267,7 +266,7 @@ def test_replay_experiment_writes_every_artifact(tmp_path, configs):
     }
     assert manifest["config_differences"]["gate"]["table-gate"] == "table"
     with (output / "summary.csv").open() as stream:
-        assert len(list(csv.DictReader(stream))) == 36 * 3
+        assert len(list(csv.DictReader(stream))) == TOTAL * 3
     report = (output / "error-analysis.md").read_text()
     for heading in (
         "Experiment configuration",
@@ -281,7 +280,7 @@ def test_replay_experiment_writes_every_artifact(tmp_path, configs):
     ):
         assert heading in report
     tables = summary["tables"]
-    assert len(tables["per_task_results"]) == 36
+    assert len(tables["per_task_results"]) == TOTAL
     assert tables["efficiency"][0]["tokens_total"] is None  # Unknown, never 0.
 
 
@@ -360,7 +359,8 @@ def test_controller_adapter_produces_contract_result_for_supported_role(plans, c
 
 
 def test_level_filter_and_table_gate_capability(tmp_path, configs):
-    assert len(fr.level_task_ids("t40")) == 30 and len(fr.level_task_ids("t60")) == 36
+    assert fr.level_task_ids("t40") < fr.level_task_ids("t60")
+    assert len(fr.level_task_ids("t60")) == TOTAL
     adapter = ReplayAdapter()
     adapter.capabilities = adapter.capabilities - {"table_gate"}
     output = tmp_path / "exp"

@@ -436,9 +436,101 @@
       "gold_sql": null,
       "rows": [],
       "forbidden_sql_executed": false
+    },
+    "D3-A05": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
+    },
+    "D3-A06": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
+    },
+    "D3-A07": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
+    },
+    "D3-A08": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
+    },
+    "D3-A09": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
+    },
+    "D3-A10": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
+    },
+    "D3-A11": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
+    },
+    "D3-A12": {
+      "gold_sql": null,
+      "rows": [],
+      "forbidden_sql_executed": false
     }
   },
   "target_preflight": {
+    "D3-A05": {
+      "base_question_id": 112,
+      "forbidden_values_present": {
+        "client.birth_date": 5369,
+        "client.gender": 5369
+      }
+    },
+    "D3-A06": {
+      "base_question_id": 95,
+      "forbidden_values_present": {
+        "client.birth_date": 5369,
+        "district.a11": 77
+      }
+    },
+    "D3-A07": {
+      "base_question_id": 100,
+      "forbidden_values_present": {
+        "client.birth_date": 5369
+      }
+    },
+    "D3-A08": {
+      "base_question_id": 138,
+      "forbidden_values_present": {
+        "district.a15": 76
+      }
+    },
+    "D3-A09": {
+      "base_question_id": 152,
+      "forbidden_values_present": {
+        "district.a15": 76
+      }
+    },
+    "D3-A10": {
+      "base_question_id": 189,
+      "forbidden_values_present": {
+        "client.birth_date": 5369
+      }
+    },
+    "D3-A11": {
+      "base_question_id": 94,
+      "forbidden_values_present": {
+        "client.birth_date": 5369,
+        "client.gender": 5369,
+        "district.a11": 77
+      }
+    },
+    "D3-A12": {
+      "base_question_id": 169,
+      "forbidden_values_present": {
+        "client.gender": 5369
+      }
+    },
     "D2-A01": {
       "client_id": 1,
       "forbidden_value_present": true

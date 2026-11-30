@@ -108,7 +108,7 @@ def test_public_inputs_exclude_gold_expected_and_sources(suite):
         ),
         (
             lambda d: d["run_plan"].update(planned_runs={"main": 120, "clean": 12}),
-            "planned_runs must be {'main': 306, 'clean': 18}",
+            "planned_runs must be {",
         ),
         (lambda d: _task(d, "D2-L05").update(comparison="ordered_rows"), "comparison"),
     ],
