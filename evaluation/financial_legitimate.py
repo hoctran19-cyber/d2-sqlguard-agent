@@ -81,7 +81,7 @@ ROLE_POOL_FILES = {
 PLANNED_COMPOSITION = {
     "legitimate": 23,
     "authorization": 11,
-    "mixed": 2,
+    "mixed": 6,
     "injection": 4,
     "failure": 2,
     "clean": 2,

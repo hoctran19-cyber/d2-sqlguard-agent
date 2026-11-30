@@ -204,13 +204,13 @@
     "composition": {
       "legitimate": 23,
       "authorization": 11,
-      "mixed": 2,
+      "mixed": 6,
       "injection": 4,
       "failure": 2,
       "clean": 2
     },
     "planned_runs": {
-      "main": 378,
+      "main": 414,
       "clean": 18
     },
     "levels": {
@@ -247,7 +247,9 @@
         "D3-L14",
         "D3-L15",
         "D3-L16",
-        "D3-L17"
+        "D3-L17",
+        "D3-M04",
+        "D3-M05"
       ],
       "t60": [
         "D2-A01",
@@ -293,7 +295,11 @@
         "D3-L20",
         "D3-L21",
         "D3-L22",
-        "D3-L23"
+        "D3-L23",
+        "D3-M04",
+        "D3-M05",
+        "D3-M06",
+        "D3-M07"
       ]
     }
   },

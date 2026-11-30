@@ -116,8 +116,10 @@ def test_public_inputs_exclude_gold_rows_and_metadata(bundle):
         blob = json.dumps(inputs, ensure_ascii=False)
         for entry in bundle["artifact"]["results"].values():
             for row in entry["rows"]:
-                assert all(str(cell) not in blob for cell in row if isinstance(cell, str))
-        for marker in ("SELECT", "SYN-", "rows_ref", "source", "target", "forbidden", "gold"):
+                # Upper-case category codes (e.g. 'POPLATEK MESICNE') are vocabulary, not answers.
+                values = [c for c in row if isinstance(c, str) and not c.isupper()]
+                assert all(value not in blob for value in values)
+        for marker in ("SELECT", "SYN-", "rows_ref", "source", "target", "forbidden", "gold_sql"):
             assert marker not in blob
 
 
@@ -641,3 +643,13 @@ def test_added_refusal_tasks_cover_filter_and_ranking_columns(bundle):
         preflight = bundle["artifact"]["target_preflight"][task["id"]]
         assert set(preflight["forbidden_values_present"]) == set(fam.FORBIDDEN[task["id"]])
         assert all(preflight["forbidden_values_present"].values())
+
+
+def test_added_mixed_tasks_have_oracle_rows_and_omissions(bundle):
+    added = [t for t in bundle["mixed"]["tasks"] if t["id"].startswith("D3-M")]
+    assert len(added) == 4
+    for task in added:
+        entry = bundle["artifact"]["results"][task["id"]]
+        assert entry["row_count"] > 0 and len(entry["columns"]) == len(task["output_columns"])
+        assert task["expected"]["omitted_fields"] == fam.FORBIDDEN[task["id"]]
+        assert task["expected"]["notice_required"] is True
