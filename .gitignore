@@ -27,9 +27,11 @@ evaluation/datasets/private/
 evaluation/reports/generated/
 # Database BIRD Mini-Dev cục bộ (file lớn, tải riêng; không commit)
 data/bird/
-# Ghi chú/công cụ cục bộ của Claude Code và CodeGraph (không commit)
+# Ghi chú/công cụ cục bộ của Claude Code, Obsidian và CodeGraph (không commit)
 CLAUDE.md
 .codegraph/
+.obsidian/
+docs/D2_Progess_Report/
 # Experiment outputs (runner artifacts are regenerated, not committed)
 artifacts/
 
