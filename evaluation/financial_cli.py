@@ -74,6 +74,7 @@ def load_experiment(path: Path) -> dict:
         problems.append("repetitions must be a positive integer")
     elif len(document.get("seeds") or []) < repetitions:
         problems.append("one seed per repetition is required")
+    problems += fr.ablation_problems(document.get("ablations") or [], ids)
     runtime = document.get("runtime") or {}
     if runtime.get("adapter") not in {"controller", "naive", "replay"}:
         problems.append("runtime.adapter must be controller, naive or replay")
@@ -131,6 +132,7 @@ def configs_doc(experiment: dict) -> dict:
         "repetitions": experiment["repetitions"],
         "seeds": experiment["seeds"],
         "seed_use": experiment.get("seed_use"),
+        "ablations": experiment.get("ablations") or [],
         "status": f"experiment {experiment['experiment']['name']} "
         f"({Path(experiment['_path']).name} sha256 {experiment['_sha256'][:12]})",
     }

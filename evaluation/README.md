@@ -44,6 +44,22 @@ separate from `max_retries` (transport retries), so `no-reflection` still report
 except `db_timeout`/`tool_timeout` → `timeout`. `experiments/reflection-ablation.yaml` runs only
 `full` vs `no-reflection`.
 
+### Ablations and confidence intervals
+
+`final.yaml` declares two ablations, each against the reference config `full`:
+
+| Ablation | Variant | Changed | Primary groups | Hypothesis (refuted when the CI includes 0 or has the other sign) |
+| --- | --- | --- | --- | --- |
+| AB1-gate-granularity | `table-gate` | gate column → table | mixed, legitimate | column gating answers more allowed requests; no extra unauthorized reads |
+| AB2-reflection | `no-reflection` | `max_repairs` → 0 (no repair) | failure | reflection recovers repair-family faults, at a cost in planner calls/latency/tokens |
+
+Reports add a Wilson 95% interval to every pass rate and security rate (unit: scored task-run;
+`not_run` and harness errors are excluded) and a section "Ablations": a paired task-level
+bootstrap (2000 resamples, fixed seed) of variant − reference task pass rates. A difference is
+claimed only when its 95% interval excludes 0; otherwise the report says
+`no_detected_difference`. Guard groups check that a variant does not change the other groups.
+
+
 | Command | Behavior |
 | --- | --- |
 | `validate` | `ok`/`warn`/`fail` per check: definitions (main + clean task counts), task ids, snapshot hash and SQLite sidecars, config differences, adapter, runtime policy covers every task role, local Ollama model available, capabilities (tasks that would be `not_run`) |
