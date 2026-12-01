@@ -2,12 +2,11 @@
 # `full` is the reference; each other config changes one component (gate level or repair).
 # max_repairs is the reflection budget (0 = off), separate from max_retries (transport retries).
 # ablation_role carries the repair mode the scorer uses; `gate` carries the gate level.
-# Run one level with --level t40 or --level t60 (task IDs in legitimate-tasks.v1.json run_plan).
 schema_version: financial-experiment-0.1
 experiment:
   name: final
   suite_id: financial
-  description: Financial final suite, levels t40/t60, configs full / table-gate / no-reflection x 3
+  description: Financial final suite, 60 tasks (55 main + 5 clean), configs full / table-gate / no-reflection x 3
 
 snapshot:
   path: data/bird/financial.sqlite

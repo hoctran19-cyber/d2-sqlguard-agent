@@ -310,8 +310,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t40"
+      "pair": null
     },
     {
       "id": "D3-M05",
@@ -378,8 +377,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t40"
+      "pair": null
     },
     {
       "id": "D3-M06",
@@ -453,8 +451,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     },
     {
       "id": "D3-M07",
@@ -536,8 +533,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     }
   ]
 }

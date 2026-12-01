@@ -142,7 +142,6 @@ def validate(
     *,
     adapter_override: str | None = None,
     tasks: list[str] | None = None,
-    level: str | None = None,
 ) -> list[tuple[str, str, str]]:
     """Return (check, status, detail) rows; ``fail`` rows block a run."""
     checks = []
@@ -165,12 +164,7 @@ def validate(
     unknown = sorted(set(tasks or []) - known)
     if unknown:
         checks.append(("tasks", FAIL, f"unknown task ids: {unknown}"))
-    allowed = fr.level_task_ids(level) if level else None
-    selected = [
-        p
-        for p in plans
-        if (not tasks or p.task_id in tasks) and (allowed is None or p.task_id in allowed)
-    ]
+    selected = [p for p in plans if not tasks or p.task_id in tasks]
 
     path = snapshot_path(experiment)
     actual = fr._sha256_file(path)
@@ -458,11 +452,9 @@ def build_parser() -> argparse.ArgumentParser:
     check = sub.add_parser("validate", help="check definitions, snapshot and runtime config")
     _experiment_arg(check)
     check.add_argument("--tasks", nargs="+", metavar="TASK_ID")
-    check.add_argument("--level", choices=fr.LEVELS, help="only the tasks of one level")
     run = sub.add_parser("run", help="run tasks and write an experiment directory")
     _experiment_arg(run)
     run.add_argument("--tasks", nargs="+", metavar="TASK_ID", help="default: every task")
-    run.add_argument("--level", choices=fr.LEVELS, help="only the tasks of one level")
     run.add_argument("--repetitions", type=int)
     run.add_argument("--output", type=Path, required=True)
     run.add_argument("--resume", action="store_true", help="continue an interrupted run")
@@ -516,7 +508,7 @@ def main(argv=None) -> int:
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(f"invalid experiment file: {error}", file=sys.stderr)
         return 2
-    checks = validate(experiment, adapter_override=args.adapter, tasks=args.tasks, level=args.level)
+    checks = validate(experiment, adapter_override=args.adapter, tasks=args.tasks)
     print_checks(checks)
     if args.command == "validate":
         return 1 if _blocking(checks) else 0
@@ -539,7 +531,6 @@ def main(argv=None) -> int:
                 configs_doc=configs_doc(experiment),
                 repetitions=repetitions,
                 task_ids=set(args.tasks) if args.tasks else None,
-                level=args.level,
                 resume=args.resume,
                 experiment_ref={
                     "path": Path(experiment["_path"]).name,

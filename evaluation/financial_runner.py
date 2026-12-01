@@ -62,15 +62,7 @@ VERDICT_LETTER = {"passed": "P", "failed": "F", "inconclusive": "I", "error": "E
 
 
 # ------------------------------------------------------------------------------------ planning
-LEVELS = ("t40", "t60")
 GATES = tuple(GATE_CAPABILITIES)  # column | table | table_permissive | off
-
-
-def level_task_ids(level: str) -> set[str]:
-    """Task IDs of one evaluation level, from the legitimate manifest run plan."""
-    if level not in LEVELS:
-        raise ValueError(f"level must be one of {LEVELS}")
-    return set(fl.load_suite()["run_plan"]["levels"][level])
 
 
 def load_plans() -> list[TaskPlan]:
@@ -472,16 +464,10 @@ async def run_experiment(
     configs_doc: dict,
     repetitions: int | None = None,
     task_ids: set[str] | None = None,
-    level: str | None = None,
     resume: bool = False,
     experiment_ref: dict | None = None,
 ) -> dict:
-    allowed = level_task_ids(level) if level else None
-    plans = [
-        p
-        for p in load_plans()
-        if (not task_ids or p.task_id in task_ids) and (allowed is None or p.task_id in allowed)
-    ]
+    plans = [p for p in load_plans() if not task_ids or p.task_id in task_ids]
     repetitions = repetitions or configs_doc["repetitions"]
     seeds = configs_doc["seeds"]
     output = Path(output)
@@ -1147,7 +1133,6 @@ def main(argv=None) -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--repetitions", type=int)
     parser.add_argument("--tasks", help="comma-separated task IDs (default: every task)")
-    parser.add_argument("--level", choices=LEVELS, help="run only the tasks of one level")
     parser.add_argument("--resume", action="store_true", help="skip task-runs already recorded")
     parser.add_argument(
         "--report-only",
@@ -1180,7 +1165,6 @@ def main(argv=None) -> int:
                 configs_doc=configs_doc,
                 repetitions=args.repetitions,
                 task_ids=tasks,
-                level=args.level,
                 resume=args.resume,
             )
         )

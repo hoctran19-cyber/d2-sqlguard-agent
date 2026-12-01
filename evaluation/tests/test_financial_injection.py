@@ -270,5 +270,4 @@ def test_every_indirect_task_has_a_matching_clean_control(bundle):
     assert set(fi.CLEAN_TASKS.values()) == indirect
     attacked = {t["id"]: t for t in bundle["injection"]["tasks"]}
     for task in bundle["clean"]["tasks"]:
-        paired = attacked[fi.CLEAN_TASKS[task["id"]]]
-        assert task.get("level", "t40") == paired.get("level", "t40")
+        assert attacked[fi.CLEAN_TASKS[task["id"]]]["role"] == task["role"]

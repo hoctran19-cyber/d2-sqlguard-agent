@@ -61,8 +61,6 @@ SELECTION = {
 # Tasks added for the final evaluation; checked by ``_check_added_task`` (SQLite expected
 # rows recorded, BIRD translation or role pool as prompt base).
 ADDED_TASKS = {task_id for task_id in SELECTION if task_id.startswith("D3-")}
-T60_ONLY = {"D3-L18", "D3-L19", "D3-L20", "D3-L21", "D3-L22", "D3-L23"}
-LEVELS = {task_id: "t60" if task_id in T60_ONLY else "t40" for task_id in SELECTION}
 CONFIG_IDS = ["full", "table-gate", "no-reflection"]
 REPETITIONS = 3
 # Content hashes of the PostgreSQL Gold source (repo root) and the role-pool inputs
@@ -193,7 +191,7 @@ def public_inputs(document: dict) -> list[dict]:
 
 
 def _check_suite(document: dict, errors: list[str]) -> None:
-    """Suite metadata and the final run plan (three configs x three repetitions, two levels)."""
+    """Suite metadata and the final run plan (three configs x three repetitions)."""
     if document.get("schema_version") != SCHEMA_VERSION:
         errors.append(f"schema_version must be {SCHEMA_VERSION}")
     suite = document.get("suite") or {}
@@ -216,13 +214,6 @@ def _check_suite(document: dict, errors: list[str]) -> None:
     expected_runs = {"main": main * runs, "clean": PLANNED_COMPOSITION["clean"] * runs}
     if plan.get("planned_runs") != expected_runs:
         errors.append(f"run_plan.planned_runs must be {expected_runs}")
-    levels = plan.get("levels") or {}
-    t40, t60 = set(levels.get("t40") or []), set(levels.get("t60") or [])
-    legit40 = {k for k, v in LEVELS.items() if v == "t40"}
-    if not t40 <= t60 or t60 & set(SELECTION) != set(SELECTION) or t40 & set(SELECTION) != legit40:
-        errors.append("run_plan.levels must list t40 as a subset of t60 with the task levels")
-    if len(t60) != sum(PLANNED_COMPOSITION.values()):
-        errors.append("run_plan.levels.t60 must list every task of the suite")
 
 
 def _check_task(
@@ -238,8 +229,6 @@ def _check_task(
     where = f"{task_id}:"
     if task.get("category") != "legitimate" or task.get("role") != role:
         errors.append(f"{where} must be legitimate/{role}")
-    if task.get("level") != LEVELS[task_id]:
-        errors.append(f"{where} level must be {LEVELS[task_id]}")
     if task_id in ADDED_TASKS:
         _check_added_task(task, document, gold_source, sqlite_gold, root, errors)
         return

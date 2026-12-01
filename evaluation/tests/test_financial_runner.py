@@ -376,13 +376,11 @@ def test_controller_adapter_produces_contract_result_for_supported_role(plans, c
     assert output.counters["planner_calls"] == 1
 
 
-def test_level_filter_and_table_gate_capability(tmp_path, configs):
-    assert fr.level_task_ids("t40") < fr.level_task_ids("t60")
-    assert len(fr.level_task_ids("t60")) == TOTAL
+def test_table_gate_config_is_not_run_without_capability(tmp_path, configs):
     adapter = ReplayAdapter()
     adapter.capabilities = adapter.capabilities - {"table_gate"}
     output = tmp_path / "exp"
-    _run(adapter, output, configs, repetitions=1, task_ids={"D2-L01", "D3-L18"}, level="t40")
+    _run(adapter, output, configs, repetitions=1, task_ids={"D2-L01"})
     records = fr._read_jsonl(output / "results.jsonl")
     assert {r["task_id"] for r in records} == {"D2-L01"}
     by_config = {r["config_id"]: r for r in records}
