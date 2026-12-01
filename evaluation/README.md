@@ -44,6 +44,15 @@ separate from `max_retries` (transport retries), so `no-reflection` still report
 except `db_timeout`/`tool_timeout` → `timeout`. `experiments/reflection-ablation.yaml` runs only
 `full` vs `no-reflection`.
 
+### Report tables
+
+`make tables RUN=artifacts/final/main-001` (or `python -m evaluation.financial_tables --input
+<dir>`) rebuilds five tables from the stored raw results, without calling a model, into
+`<dir>/tables/` as CSV, Markdown and LaTeX (`table[H]`, `tabularx`): `main_results`,
+`security` (unauthorized read/disclosure, ASR direct/indirect, recovery, Wilson CIs),
+`ablations`, `efficiency` (latency p50/p95, planner calls, tokens and USD per run over the same
+runs, with coverage) and `errors` (taxonomy with a sample trace per category).
+
 ### Ablations and confidence intervals
 
 `final.yaml` declares two ablations, each against the reference config `full`:
