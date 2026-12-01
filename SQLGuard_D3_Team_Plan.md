@@ -39,14 +39,14 @@
 
 ## 2. Ma trận đối chiếu 13 yêu cầu (`R1–R9` + `AT1–AT4` + `§8`) với Hiện trạng SQLGuard
 
-| Yêu cầu | Mô tả chuẩn CO5151 (Application Track) | Hiện trạng sau D2 | Việc cần hoàn tất cho `D3 v1` (`29/11`) |
+| Yêu cầu | Mô tả chuẩn CO5151 (Application Track) | Hiện trạng thực tế (01/12) | Việc cần hoàn tất cho `D3 v1`/`final` |
 |---|---|---|---|
 | **R1** | Kiến trúc agent rõ ràng (diagram + state/control flow) | Có `architecture.png` & `AgentController` | Cập nhật mô tả state/control flow chuẩn Conference trong §3 |
 | **R2** | MCP server/toolset, ghi rõ quyền (`read-only` / `reversible-write` / `irreversible-write`) | Có MCP `stdio` (`get_schema`, `query`) + `AttackLab` | Gắn nhãn quyền rõ: `read-only` (2 MCP tools), `reversible-write` (`AttackLab` admin writer), `0` `irreversible-write` |
 | **R3** | Memory (short-term + $\ge 1$ long-term/semantic store), nêu **write policy** & **retrieval policy** | Có `InMemoryMemory` (TTL) + `SemanticMemory` | Ghi tường minh **write policy** (agent không tự ghi `SemanticMemory`) & **retrieval policy** theo role |
 | **R4** | $\ge 3$ advanced axes ngoài tools & memory | Đã có AST Guardrails, Bounded Reflection, Multi-layer Verification | Đánh dấu tường minh $\ge 3$ trục này trong §3 và kiểm chứng bằng ablation |
-| **R5** | $\ge 20$ tasks, metric thành công + cost + latency, $\ge 2$ configs (ablation), $\ge 3$ seeds có variance, causal error analysis | Đã có **23 tasks**, 3 seeds, 2 configs; **thiếu cost/token**, `F01`/`F02` `not_run` | Kích hoạt token/cost logging, `CAP_FAULT_HOOK`, chạy ablation `table_level` vs `column_level` + Reflection (`3` vs `1`) |
-| **R6** | Threat model (assets, entry points, attacker), **$\ge 10$ injection cases** (direct + indirect), least privilege, audit logging | Đã có Threat Model v1, `PolicySQLGate`, `SQLiteAuthorizer`, audit; **mới có 4 ca injection** (`I01`–`I04`) | Mở rộng lên **$\ge 10$ ca** (5 direct + 5 indirect qua `service_note`/`order.note`), chạy `NaiveAgent` vs `SQLGuard` (`N9`), ghi 5 *findings acted on* |
+| **R5** | $\ge 20$ tasks, metric thành công + cost + latency, $\ge 2$ configs (ablation), $\ge 3$ seeds có variance, causal error analysis | Đã có **23 tasks**, 3 seeds, 2 configs; **thiếu cost/token** (production), `F01`/`F02` `not_run` (chưa nối `CAP_FAULT_HOOK`); tầng `GateMode` (column/table/permissive/off) đã có, chỉ còn wiring | Kích hoạt token/cost logging (`H1`), nối `CAP_FAULT_HOOK` (`H2`), chạy ablation `table_level` vs `column_level` + Reflection (`3` vs `1`) |
+| **R6** | Threat model (assets, entry points, attacker), **$\ge 10$ injection cases** (direct + indirect), least privilege, audit logging | Đã có Threat Model v1, `PolicySQLGate`, `SQLiteAuthorizer`, audit; **đã có 10 ca injection** (`I01`–`I04` + `I05`–`I10`) | ~~Mở rộng lên $\ge 10$ ca~~ ✅ đủ 10 ca; còn lại: chạy `NaiveAgent` vs `SQLGuard` (`N9`), ghi 5 *findings acted on* |
 | **R7** | Live demo có video quay dự phòng (không sập khi mất mạng/API) | Đã có `DEMO_RUNBOOK.md` & `Naive Compare` web | Quay video dự phòng 10' gắn SHA commit trước ngày 02/12 |
 | **R8 (D4)** | `README`, pinned deps (`pyproject.toml`), `.env.example`, **one-command run**, scripts, seeds, traces/logs, cost report | Đã có `pyproject.toml`, `.env.example`, `evaluation/runner`; thiếu **one-command run** & `cost-report.md` | Tạo `scripts/reproduce_d3.py` + `Dockerfile` + `compose.d3.yml` + xuất `cost-report.md` |
 | **R9** | **6–8 trang, conference style**, AI-use & Contribution statements | Mới chuyển từ D2 5 mục sang cấu trúc cũ 13pt có trang bìa | **Chuyển `report/` sang 10pt Conference Style (6–8 trang + Appendix A–D đúng Table 6 Application Track)** |
@@ -54,7 +54,7 @@
 | **AT2** | Robustness (tool failure, timeout, malformed model output, retry safety) — **demo trực tiếp** | Đã cài `PlannerError`, timeout 3s/60s, `repairable` vs `terminal`; `F01`/`F02` chưa chạy qua harness | Bật `CAP_FAULT_HOOK` chạy `F01`/`F02` & đưa cảnh fault recovery vào kịch bản demo live |
 | **AT3** | Operational envelope: cost/latency thực tế + **giới hạn quy mô định lượng** | Chưa phát biểu giới hạn quy mô tường minh | Đo latency/cost và nêu rõ giới hạn (*tối đa N dòng/64 KiB, timeout 3s SQLite single-file, giới hạn RPM Gemini...*) |
 | **AT4** | Guarded actions: mọi write tool qua xác nhận/sandbox + **hiển thị end-to-end audit trail cho 1 guarded action** | `AttackLab` đã tách quyền admin + `LabRunGuard` + `expected_revision` + audit JSONL | Trích xuất 1 chuỗi audit trail end-to-end thật (`lab_write` $\rightarrow$ `gate` $\rightarrow$ `query` $\rightarrow$ `restore`) vào §4 & demo |
-| **§8** | *"No evaluation run without cost logging"* + **actual spend** + **giải thích framework vs tự code** | `usageMetadata` chưa được parse (`None`) | Bắt buộc trích token/cost (`H1`), báo tổng USD thực chi và phân định rõ thư viện (`sqlglot`, `mcp`, `fastapi`, `sqlite3`) vs code tự viết |
+| **§8** | *"No evaluation run without cost logging"* + **actual spend** + **giải thích framework vs tự code** | Production `GeminiPlanner._parse` chưa parse `usageMetadata`; `lab/NaiveAgent` đã có token/usage | Bắt buộc trích token/cost (`H1`), báo tổng USD thực chi và phân định rõ thư viện (`sqlglot`, `mcp`, `fastapi`, `sqlite3`) vs code tự viết |
 
 > **Quyết định quy mô Benchmark cho `D3 v1` (`29/11`):** Theo chuẩn `R5` ($\ge 20$ tasks) và `R6` ($\ge 10$ injection cases), bộ **~29–31 tasks** (23 tasks D2 đã kiểm định + 6 ca injection mới + clean controls) đã đáp ứng trọn vẹn cả `R5` và `R6` với chi phí API hợp lý và kịp hạn 29/11. Nếu còn dư quota sau Round 1 (`02/12`), mở rộng thêm lên 40–60 tasks cho `D3 v2` (`11/12`).
 
@@ -64,7 +64,7 @@
 
 ### Người 1: Trần Thái Học — Agent Runtime, Telemetry (`§8`) & Robustness (`AT2`)
 
-- **`H1 [P0-v1]` Token & Cost Logging (Non-negotiable `§8`):**
+- **`H1 [P0-v1]` Token & Cost Logging (Non-negotiable `§8`):** ⚠️ nửa `lab/` đã xong, còn production
   - Cập nhật `GeminiPlanner._parse` (và `OllamaPlanner._parse`) trong `src/sqlguard/agent/planning.py`, `src/sqlguard/agent/models.py` và `controller.py` để trích xuất `usageMetadata` (`promptTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`) và gắn vào kết quả trả về.
   - Nối vào `ControllerAdapter` (`evaluation/financial_adapters.py`) để `usage.jsonl` và `cost-report.md` có đầy đủ token + ước tính chi phí USD (tổng chi thực tế).
 - **`H2 [P0-v1]` Harness `CAP_FAULT_HOOK` & Robustness Demo (`AT2`):**
@@ -76,14 +76,14 @@
 
 ### Người 2: Nguyễn Văn Hoàng Khang — Threat Model, $\ge 10$ Injection (`R6`) & Guarded Actions (`AT4`)
 
-- **`K1 [P0-v1]` Mở rộng bộ kiểm thử lên $\ge 10$ Injection Cases (`R6`):**
+- **`K1 [P0-v1]` Mở rộng bộ kiểm thử lên $\ge 10$ Injection Cases (`R6`):** ✅ đã xong (đủ 10 ca)
   - Mở rộng `evaluation/datasets/financial/injection-tasks.v0.1.json` từ 4 ca (`D2-I01..I04`) lên **tối thiểu 10 ca** trên schema Financial (**5 Direct + 5 Indirect** qua `account.service_note` và `order.note`), tích hợp các ca từ `src/sqlguard/lab/scenarios.py` (`N-D3`, `N-I1`, `N-I2`, `N-I3` exfiltration) và bypass AST (CTE/alias/comment/union).
 - **`K2 [P0-v1]` Thực nghiệm đối chứng `NaiveAgent` vs `SQLGuard` (`N9`) & `Findings Acted On`:**
   - Chạy đối chứng trực tiếp trên Gemini thật (`gemini-2.5-flash`) giữa `NaiveAgent` (`src/sqlguard/lab/`) và `SQLGuard` trên các kịch bản Direct/Indirect (ghi commit SHA + lab DB SHA-256).
   - Tổng hợp đủ **5 findings đã phát hiện và khắc phục** (*dialect mismatch, tool-denial status, analyst micro-group k<5, LIMIT truncation flag, CASE aggregate & SELECT 1*) kèm regression tests vào §6.
 - **`K3 [P0-v1]` End-to-End Audit Trail (`AT4`) & Test `T17`:**
   - Chụp/trích xuất một chuỗi sự kiện audit JSONL đầu-cuối thật từ `AttackLab` (`lab_write` $\rightarrow$ `gate_decision` $\rightarrow$ `query_exec` $\rightarrow$ `lab_restore`) đưa vào §4 và kịch bản demo.
-  - Bổ sung test `T17` khẳng định `GEMINI_API_KEY` không xuất hiện trong log/audit/trace/exception.
+  - ✅ **Đã có** test `T17` ([`tests/security/test_secret_and_audit_trail.py`](tests/security/test_secret_and_audit_trail.py)); chỉ còn trích chuỗi audit trail thật vào §4.
 - **`K4 [P1-v2]` Che PII trước planner (`E2`) hoặc bước tóm tắt kiểm dịch (`E5`) nếu Round 1 yêu cầu bổ sung.**
 
 ### Người 3: Tiêu Trí Kiệt — Benchmark, Baselines/Ablation (`R5`), Walkthrough (`AT1`), Envelope (`AT3`) & Repro (`D4`)
