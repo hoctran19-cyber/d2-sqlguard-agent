@@ -725,7 +725,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             raise HTTPException(503, str(error)) from None
         except WebQueryConfigurationError as error:
             raise HTTPException(503, query_config_message(error.category, business=True)) from None
-        return compare_payload(config, role, guarded, naive, revisions)
+        return compare_payload(config, role, guarded, naive, revisions, question=question)
 
     # ---------- Gắn console Evaluation đã có vào /evaluation/ ----------
 

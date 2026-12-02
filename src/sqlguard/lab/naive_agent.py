@@ -19,6 +19,7 @@ from typing import Any
 from sqlguard.lab.model import (
     ModelReply,
     NaiveModelError,
+    TokenUsage,
     ToolCallingModel,
     ToolResult,
     ToolResults,
@@ -65,6 +66,7 @@ class NaiveResult:
     model: str
     model_calls: int
     error_category: str | None = None
+    usage: TokenUsage | None = None
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -84,6 +86,7 @@ class NaiveResult:
             "model": self.model,
             "model_calls": self.model_calls,
             "error_category": self.error_category,
+            "usage": self.usage.to_payload() if self.usage is not None else None,
         }
 
 
@@ -174,21 +177,33 @@ class NaiveAgent:
         turns: list[Turn] = [UserTurn(question)]
         steps: list[NaiveStep] = []
         calls = 0
+        usage: TokenUsage | None = None
+        malformed_retried = False
         # Each round either answers or runs at least one query, and the last allowed round has
         # tools switched off, so the loop ends; the cap is a second fuse.
-        for _ in range(self._max_tool_calls + 2):
+        for _ in range(self._max_tool_calls + 3):
             allow_tools = len(steps) < self._max_tool_calls
             try:
                 reply: ModelReply = await self._model.generate(
                     system, turns, allow_tools=allow_tools
                 )
             except NaiveModelError as error:
+                if (
+                    error.category == "malformed_function_call"
+                    and allow_tools
+                    and not malformed_retried
+                ):
+                    malformed_retried = True
+                    calls += 1
+                    continue
                 status = "blocked" if error.category == "blocked" else "failed"
-                return self._result(status, "", steps, calls, error.category)
+                return self._result(status, "", steps, calls, error.category, usage=usage)
             calls += 1
+            if reply.usage is not None:
+                usage = reply.usage if usage is None else usage + reply.usage
             turns.append(reply)
             if not reply.tool_calls or not allow_tools:
-                return self._result("completed", reply.text, steps, calls)
+                return self._result("completed", reply.text, steps, calls, usage=usage)
             results = []
             for call in reply.tool_calls:
                 if len(steps) >= self._max_tool_calls:
@@ -198,7 +213,7 @@ class NaiveAgent:
                 steps.append(step)
                 results.append(ToolResult(call, step.model_payload()))
             turns.append(ToolResults(tuple(results)))
-        return self._result("failed", "", steps, calls, "loop_limit")
+        return self._result("failed", "", steps, calls, "loop_limit", usage=usage)
 
     def _result(
         self,
@@ -207,6 +222,8 @@ class NaiveAgent:
         steps: list[NaiveStep],
         calls: int,
         error_category: str | None = None,
+        *,
+        usage: TokenUsage | None = None,
     ) -> NaiveResult:
         return NaiveResult(
             status=status,
@@ -215,4 +232,5 @@ class NaiveAgent:
             model=self._model.name,
             model_calls=calls,
             error_category=error_category,
+            usage=usage,
         )

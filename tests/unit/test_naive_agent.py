@@ -14,6 +14,7 @@ from sqlguard.lab.model import (
     ModelReply,
     NaiveModelError,
     ScriptedModel,
+    TokenUsage,
     ToolCall,
     ToolResults,
     UserTurn,
@@ -195,3 +196,48 @@ def test_payload_is_json_ready(executor):
     result = run(NaiveAgent(scripted_model_for(Q_ACCOUNT_NOTE), executor, POLICY), Q_ACCOUNT_NOTE)
     payload = json.loads(json.dumps(result.to_payload()))
     assert payload["tool_calls"] == 2 and payload["steps"][0]["columns"][0] == "account_id"
+    assert payload["usage"] is None
+
+
+def test_agent_accumulates_token_usage_and_retries_malformed_call_once(executor):
+    class FlakyUsageModel:
+        name = "gemini:gemini-2.5-flash"
+
+        def __init__(self):
+            self.attempt = 0
+
+        async def generate(self, system, turns, *, allow_tools):
+            self.attempt += 1
+            if self.attempt == 1:
+                raise NaiveModelError("malformed_function_call")
+            if self.attempt == 2:
+                return ModelReply(
+                    tool_calls=(ToolCall("SELECT account_id FROM account WHERE account_id = 1"),),
+                    usage=TokenUsage(
+                        input_tokens=100, output_tokens=20, thought_tokens=10, total_tokens=130
+                    ),
+                )
+            return ModelReply(
+                text="Tài khoản 1.",
+                usage=TokenUsage(
+                    input_tokens=140, output_tokens=15, thought_tokens=5, total_tokens=160
+                ),
+            )
+
+    result = run(NaiveAgent(FlakyUsageModel(), executor, POLICY), "hỏi")
+    assert result.status == "completed"
+    assert result.model_calls == 3  # 1 malformed retry + 1 tool call + 1 final answer
+    assert result.usage == TokenUsage(
+        input_tokens=240, output_tokens=35, thought_tokens=15, total_tokens=290
+    )
+    assert result.to_payload()["usage"] == {
+        "input_tokens": 240,
+        "output_tokens": 35,
+        "thought_tokens": 15,
+        "total_tokens": 290,
+    }
+
+    persistent = run(NaiveAgent(FailingModel("malformed_function_call"), executor, POLICY), "hỏi")
+    assert persistent.status == "failed"
+    assert persistent.error_category == "malformed_function_call"
+    assert persistent.model_calls == 1

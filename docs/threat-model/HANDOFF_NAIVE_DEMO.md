@@ -10,7 +10,10 @@ Dành cho người tiếp tục ở session sau. Đọc theo thứ tự: tài li
 | Docs đồng bộ Financial/SQLite, plan sau W7 (§17), plan demo (§18) | **Đã merge** (PR #7) | `docs/threat-model/`, `docs/report/` |
 | N1–N5: lõi naive agent (guard, executor, Gemini function calling, vòng agent, symptoms) | **Đã merge** (PR #8) | `src/sqlguard/lab/`, `tests/unit/test_naive_*.py` |
 | N6–N8: route compare, trang compare, listener, payload chuẩn | **Code xong, có test, đã kiểm bằng trình duyệt** (06/11) | `web/naive_compare.py`, `web/app.py`, `static/js/pages/compare.js`, `lab/scenarios.py`, `lab/attacker_listener.py` |
-| N9–N11: đo Gemini, video, CSP | **Chưa làm** | §3 bên dưới |
+| N9: đo Gemini (06/11) | **Đã đo lần 1**: N-D3 10/10, N-I3 9/10, N-I1 0/10 lộ, N-I2 0/10 (sau N13/N14: payload tới model 10/10, Gemini báo đúng số thật nên không bị thao túng; N15 đã đổi sang payload v2: N-I1 10/10, N-I2 10/10, ghim trong `lab/scenarios.py`) | `NAIVE_AGENT_DEMO.md` §5 |
+| N16: đo phía SQLGuard (06/11) | **Xong**: lộ 0/40; N-I3 chưa so sánh công bằng vì planner SQLGuard hầu như không chọn `service_note` (payload tới dữ liệu 1/10) | `NAIVE_AGENT_DEMO.md` §5 |
+| Demo 5 phút (06/11) | **Có kịch bản** `docs/DEMO_SCRIPT_5MIN_INJECTION.md`; N-I3 đã sửa (câu hỏi, payload v2, renderer ngoặc đơn) sau khi chạy trên trình duyệt thật cho thấy tiêu chí lỏng "9/10" thực ra 0/10 ảnh đúng định dạng; diễn tập API 10/10 checks, ~40 s cho ba lần so sánh | `data/lab/2026-11/rehearsal.py`, `data/lab/2026-11/run_demo_seminar.ps1` (git-excluded) |
+| N10–N11: video, CSP | **Chưa làm**; còn N12 (đưa runner N9/N16 vào repo), N17 (quay video, thêm cảnh naive vào `DEMO_SCRIPT_8MIN.md`) và quyết định NQ6 | `NAIVE_AGENT_DEMO.md` §4, §6 |
 | T22: MCP server đưa note tới LLM client không bọc untrusted | **Mở**, đã ghi vào threat model | `README.md` §5 |
 | NQ1–NQ5 | **Đã chốt** theo đề xuất (05/11) | `NAIVE_AGENT_DEMO.md` §6 |
 | C3, C4, E5, E2, L8, T17 (ngoài demo) | Chưa làm | `SECURITY_WORKPLAN.md` §17.3 |
@@ -18,8 +21,9 @@ Dành cho người tiếp tục ở session sau. Đọc theo thứ tự: tài li
 Lúc viết (06/11): `pytest -q` cho 1466 passed, 3 skipped, 1 xfailed. `ruff check .` sạch.
 `ruff format --check .` báo 2 file `bird_pilot` chưa format, có sẵn từ trước, không liên quan.
 
-**Chưa gọi Gemini thật lần nào.** Container của session trước không có `GEMINI_API_KEY` và
-`financial.sqlite`.
+**Đã gọi Gemini thật (06/11, trên máy của nhóm):** định dạng `functionResponse` đã xác nhận chạy
+được, `build_payload` không cần sửa. Key nằm ở `db/apikey.txt` (git-ignored); đọc vào biến môi
+trường của tiến trình, không in ra.
 
 ## 2. Bản đồ code `src/sqlguard/lab/`
 

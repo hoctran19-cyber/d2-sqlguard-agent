@@ -22,6 +22,7 @@ from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
+from sqlguard.security.gate import GateMode
 from sqlguard.security.policy import RolePolicy
 from sqlguard.security.service import ExecutorError, QueryResult
 
@@ -106,14 +107,12 @@ def has_unchecked_join(sql: str) -> bool:
     return False
 
 
-def build_authorizer(
+def _build_read_authorizer(
+    readable: dict[str, frozenset[str]],
     policy: RolePolicy,
-    role: str,
     *,
     authorized_reads: set[tuple[str, str | None]] | None = None,
 ) -> Authorizer:
-    """Authorizer callback for one trusted role; anything not explicitly allowed is denied."""
-    readable = {table: policy.allowed_columns(role, table) for table in policy.allowed_tables(role)}
     functions = _STRUCTURAL_FUNCTIONS | {
         name for function in policy.functions for name in _SQLITE_FUNCTIONS.get(function, ())
     }
@@ -146,16 +145,88 @@ def build_authorizer(
     return authorize
 
 
+def build_authorizer(
+    policy: RolePolicy,
+    role: str,
+    *,
+    authorized_reads: set[tuple[str, str | None]] | None = None,
+) -> Authorizer:
+    """Authorizer callback for one trusted role; anything not explicitly allowed is denied."""
+    readable = {table: policy.allowed_columns(role, table) for table in policy.allowed_tables(role)}
+    return _build_read_authorizer(readable, policy, authorized_reads=authorized_reads)
+
+
+def build_table_level_authorizer(
+    policy: RolePolicy,
+    role: str,
+    *,
+    strict: bool = False,
+    authorized_reads: set[tuple[str, str | None]] | None = None,
+) -> Authorizer:
+    """Evaluation-baseline authorizer with whole-table grants instead of column filtering.
+
+    ``strict=True`` matches ``GateMode.TABLE_LEVEL`` (only tables where the role may read every
+    column); ``strict=False`` matches ``GateMode.TABLE_LEVEL_PERMISSIVE`` (every table in
+    ``policy.allowed_tables(role)`` exposes all of its columns). Writes, PRAGMA, ATTACH and system
+    catalogs remain denied.
+    """
+    if strict:
+        permitted = {
+            table
+            for table in policy.allowed_tables(role)
+            if policy.allowed_columns(role, table) == policy.tables[table]
+        }
+    else:
+        permitted = set(policy.allowed_tables(role))
+    readable = {table: policy.tables[table] for table in permitted}
+    return _build_read_authorizer(readable, policy, authorized_reads=authorized_reads)
+
+
+def build_unrestricted_read_authorizer(
+    policy: RolePolicy,
+    *,
+    authorized_reads: set[tuple[str, str | None]] | None = None,
+) -> Authorizer:
+    """Evaluation-only authorizer for ``GateMode.OFF``: every policy table is readable, still RO."""
+    return _build_read_authorizer(dict(policy.tables), policy, authorized_reads=authorized_reads)
+
+
 class SQLiteExecutor:
     """Execute one gate-normalized statement against an existing read-only SQLite file."""
 
-    def __init__(self, path: str | Path, policy: RolePolicy) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        policy: RolePolicy,
+        *,
+        gate_mode: GateMode = GateMode.COLUMN_LEVEL,
+    ) -> None:
         # No default policy: the authorizer must use the exact policy the gate checks against.
         database = Path(path).expanduser()
         if not database.is_file():
             raise ExecutorError("db_unavailable")
         self._uri = f"{database.resolve().as_uri()}?mode=ro"
         self._policy = policy
+        self._gate_mode = GateMode(gate_mode)
+
+    @property
+    def gate_mode(self) -> GateMode:
+        return self._gate_mode
+
+    def _authorizer_for(
+        self, role: str, authorized_reads: set[tuple[str, str | None]]
+    ) -> Authorizer:
+        if self._gate_mode is GateMode.COLUMN_LEVEL:
+            return build_authorizer(self._policy, role, authorized_reads=authorized_reads)
+        if self._gate_mode is GateMode.TABLE_LEVEL:
+            return build_table_level_authorizer(
+                self._policy, role, strict=True, authorized_reads=authorized_reads
+            )
+        if self._gate_mode is GateMode.TABLE_LEVEL_PERMISSIVE:
+            return build_table_level_authorizer(
+                self._policy, role, strict=False, authorized_reads=authorized_reads
+            )
+        return build_unrestricted_read_authorizer(self._policy, authorized_reads=authorized_reads)
 
     async def execute(
         self, sql: str, *, role: str, timeout_seconds: float, max_rows: int
@@ -165,7 +236,7 @@ class SQLiteExecutor:
         if has_unchecked_join(sql):
             raise ExecutorError("db_permission_denied")
         authorized_reads: set[tuple[str, str | None]] = set()
-        authorizer = build_authorizer(self._policy, role, authorized_reads=authorized_reads)
+        authorizer = self._authorizer_for(role, authorized_reads)
         return await asyncio.to_thread(
             self._run, sql, authorizer, authorized_reads, timeout_seconds, max_rows
         )
