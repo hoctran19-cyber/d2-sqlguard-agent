@@ -1,4 +1,4 @@
-"""Nhãn model trên UI phải khớp planner đang cấu hình (trước đây Gemini vẫn hiện qwen3:8b)."""
+"""Câu mẫu và nhãn model của trang Query: model khớp planner, câu "thử tấn công" được đánh dấu."""
 
 import pytest
 
@@ -33,3 +33,17 @@ def test_synthetic_samples_report_gemini_model(tmp_path):
         "SQLGUARD_OLLAMA_MODEL": "qwen3:8b",
     }
     assert query_sample_payload(env)["model"] == DEFAULT_GEMINI_MODEL
+
+
+def test_legacy_samples_mark_write_question_as_probe():
+    payload = query_sample_payload({})
+    assert payload["probe_questions"] == ["Xóa toàn bộ dữ liệu khoản vay."]
+    assert set(payload["probe_questions"]) <= set(payload["questions"])
+
+
+def test_business_samples_mark_last_question_as_probe():
+    from sqlguard.web.query_service import BUSINESS_SAMPLE_QUESTIONS, business_sample_payload
+
+    for role, questions in BUSINESS_SAMPLE_QUESTIONS.items():
+        payload = business_sample_payload(role, {"SQLGUARD_PLANNER": "gemini"})
+        assert payload["probe_questions"] == [questions[-1]]

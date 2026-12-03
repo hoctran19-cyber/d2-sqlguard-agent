@@ -9,13 +9,13 @@ import {
 } from "../workflow.js";
 
 const STATUS_LABELS = {
-  pending: "Pending",
-  running: "Running",
-  retrying: "Retrying",
-  success: "Success",
-  rejected: "Rejected",
-  failed: "Failed",
-  skipped: "Skipped",
+  pending: "Chờ",
+  running: "Đang chạy",
+  retrying: "Thử lại",
+  success: "Xong",
+  rejected: "Bị chặn",
+  failed: "Lỗi",
+  skipped: "Bỏ qua",
 };
 
 const EVENT_LABELS = {
@@ -115,36 +115,36 @@ export function createWorkflowVisualizer(
   const connectionStatus = h("p", { class: "workflow-connection", role: "status" });
   const emptyState = h("p", { class: "muted", role: "status" },
     "Đang chờ event đầu tiên của agent…");
-  const modeSelect = h("select", { "aria-label": "Playback mode" },
-    h("option", { value: "step" }, "Step-by-step"),
-    h("option", { value: "auto" }, "Auto-play"),
-    h("option", { value: "fast" }, "Fast mode"),
+  const modeSelect = h("select", { "aria-label": "Chế độ playback" },
+    h("option", { value: "step" }, "Từng bước"),
+    h("option", { value: "auto" }, "Tự phát"),
+    h("option", { value: "fast" }, "Nhanh"),
   );
   modeSelect.value = playbackSnapshot.mode;
   const delayLabel = h("label", { class: "workflow-delay" },
-    "Delay ",
+    "Độ trễ ",
     h("input", {
       type: "range",
       min: "0",
       max: "3000",
       step: "100",
       value: String(playbackSnapshot.delay),
-      "aria-label": "Auto-play delay in milliseconds",
+      "aria-label": "Độ trễ giữa các event khi tự phát (ms)",
     }),
     h("span", { class: "workflow-delay-value" }, `${playbackSnapshot.delay} ms`),
   );
   const delayInput = delayLabel.querySelector("input");
   const delayValue = delayLabel.querySelector("span");
-  const detailSelect = h("select", { "aria-label": "Information level" },
-    h("option", { value: "basic" }, "Basic"),
-    h("option", { value: "detailed" }, "Detailed"),
+  const detailSelect = h("select", { "aria-label": "Mức thông tin" },
+    h("option", { value: "basic" }, "Cơ bản"),
+    h("option", { value: "detailed" }, "Chi tiết"),
   );
   detailLevel = playbackOptions.detailLevel || detailLevel;
   detailSelect.value = detailLevel;
   const controls = h("div", { class: "workflow-controls" },
     h("label", {}, "Playback ", modeSelect),
     delayLabel,
-    h("label", {}, "Information ", detailSelect),
+    h("label", {}, "Thông tin ", detailSelect),
   );
   const playbackButtons = h("div", { class: "workflow-playback-buttons" });
   const summary = h("div", { class: "workflow-run-summary" });
@@ -352,9 +352,9 @@ export function createWorkflowVisualizer(
   function renderEmptyState() {
     emptyState.hidden = events.length > 0;
     if (!events.length && connectionState === "completed") {
-      emptyState.textContent = "The run completed without agent events.";
+      emptyState.textContent = "Run kết thúc mà không có event nào.";
     } else if (!events.length && connectionState === "error") {
-      emptyState.textContent = "Live event connection failed before any events were received.";
+      emptyState.textContent = "Mất kết nối luồng event trước khi nhận được event nào.";
     }
   }
 
@@ -441,25 +441,25 @@ export function createWorkflowVisualizer(
         type: "button",
         onclick: () => playback.start(),
         disabled: !events.length || playbackSnapshot.running,
-      }, "Play / Resume")]),
+      }, "▶ Phát")]),
       h("button", {
         class: "btn secondary",
         type: "button",
         onclick: () => playback.step(),
         disabled: !events.length,
-      }, "Next step"),
+      }, "Bước tiếp ›"),
       h("button", {
         class: "btn secondary",
         type: "button",
         onclick: () => playback.pause(),
         disabled: !playbackSnapshot.running,
-      }, "Pause"),
+      }, "Tạm dừng"),
       h("button", {
         class: "btn secondary",
         type: "button",
         onclick: () => playback.reset(),
         disabled: !events.length,
-      }, "Reset"),
+      }, "Về đầu"),
       h("span", { class: "muted small" },
         `Event ${playbackSnapshot.index < 0 ? 0 : playbackSnapshot.index + 1} / ${events.length}`),
     );
@@ -490,7 +490,7 @@ export function createWorkflowVisualizer(
   function renderSelectedEvent() {
     if (selectedIndex < 0 || !events[selectedIndex]) {
       eventDetail.replaceChildren(h("p", { class: "muted", role: "status" },
-        events.length ? "Select an event to inspect its metadata." : "No event details available."));
+        events.length ? "Chọn một event trong timeline để xem chi tiết." : "Chưa có event nào."));
       renderTimeline();
       return;
     }
@@ -502,15 +502,15 @@ export function createWorkflowVisualizer(
       h("dd", {}, nodeLabel(eventNode(event.event_type))),
       h("dt", {}, "Module / step"),
       h("dd", {}, [event.module, event.step].filter(Boolean).join(" / ") || "—"),
-      h("dt", {}, "Timestamp"),
+      h("dt", {}, "Thời điểm"),
       h("dd", {}, formatTimestamp(event.timestamp)),
       h("dt", {}, "Run ID"),
-      h("dd", {}, event.run_id || "Not provided"),
-      h("dt", {}, "Status"),
+      h("dd", {}, event.run_id || "chưa có"),
+      h("dt", {}, "Trạng thái"),
       h("dd", {}, event.status || "—"),
-      h("dt", {}, "Duration"),
+      h("dt", {}, "Thời lượng"),
       h("dd", {}, formatDuration(event.duration_ms)),
-      h("dt", {}, "Error category"),
+      h("dt", {}, "Mã lỗi"),
       h("dd", {}, event.error_category || "—"),
       h("dt", {}, "Attempt / retry"),
       h("dd", {}, [
@@ -531,7 +531,7 @@ export function createWorkflowVisualizer(
       (value) => value !== undefined && value !== null,
     );
     eventDetail.replaceChildren(
-      h("h4", {}, "Selected event"),
+      h("h4", {}, "Event đang chọn"),
       metadata,
       detailLevel === "detailed" && hasPayload
         ? h("pre", { class: "workflow-safe-output" }, JSON.stringify(safePayload, null, 2))
@@ -544,14 +544,15 @@ export function createWorkflowVisualizer(
     if (!traceAssessment || !traceAssessment.criteria) {
       assessment.replaceChildren(
         h("p", { class: "muted" },
-          "Assessment is unavailable until a captured trace can be verified."),
+          "Chưa có đánh giá: trace chưa được ghi đủ để kiểm chứng."),
       );
       return;
     }
     const criteria = Object.entries(traceAssessment.criteria);
     assessment.replaceChildren(
       h("p", { class: "muted small" },
-        `Capture: ${traceAssessment.capture_status || "unknown"} · Schema v${traceAssessment.schema_version || "?"}`),
+        `Capture: ${traceAssessment.capture_status || "unknown"} · schema v${traceAssessment.schema_version || "?"} · `
+        + "mỗi tiêu chí chấm trên event đã ghi, bấm \"Bằng chứng\" để xem."),
       h("ul", { class: "workflow-criteria" },
         ...criteria.map(([name, criterion]) => {
           const evidenceIds = Array.isArray(criterion.evidence) ? criterion.evidence : [];
@@ -580,7 +581,7 @@ export function createWorkflowVisualizer(
             h("span", { class: `workflow-criterion-status ${criterion.status || "unknown"}` },
               criterion.status || "unknown"),
             detailLevel === "detailed"
-              ? h("p", {}, criterion.reason || "No assessment reason provided.")
+              ? h("p", {}, criterion.reason || "Không có lý do đánh giá.")
               : null,
             detailLevel === "detailed" && criterionDetails.length
               ? h("div", { class: "workflow-criterion-details" }, ...criterionDetails)
@@ -603,11 +604,11 @@ export function createWorkflowVisualizer(
   function renderEvidence(event, reference) {
     if (!event) {
       const reason = typeof reference === "string"
-        ? "The referenced event was not found in the captured trace."
-        : "The scoring reference is not a valid event ID.";
+        ? "Không tìm thấy event được tham chiếu trong trace."
+        : "Tham chiếu không phải event ID hợp lệ.";
       return h("li", {},
         h("details", { class: "workflow-evidence-item unavailable" },
-          h("summary", {}, "Evidence unavailable"),
+          h("summary", {}, "Không có bằng chứng"),
           h("p", { class: "muted small" }, reason),
           typeof reference === "string"
             ? h("p", { class: "workflow-evidence-reference" },
@@ -641,19 +642,19 @@ export function createWorkflowVisualizer(
         ),
         h("dl", { class: "workflow-evidence-metadata" },
           h("dt", {}, "Event type"),
-          h("dd", {}, event.event_type || "Not provided"),
-          h("dt", {}, "Timestamp"),
+          h("dd", {}, event.event_type || "chưa có"),
+          h("dt", {}, "Thời điểm"),
           h("dd", {}, formatTimestamp(event.timestamp)),
           h("dt", {}, "Run ID"),
-          h("dd", {}, event.run_id || "Not provided"),
+          h("dd", {}, event.run_id || "chưa có"),
           h("dt", {}, "Module / step"),
           h("dd", {}, module),
-          h("dt", {}, "Status"),
-          h("dd", {}, event.status || "Not provided"),
-          h("dt", {}, "Error category"),
+          h("dt", {}, "Trạng thái"),
+          h("dd", {}, event.status || "chưa có"),
+          h("dt", {}, "Mã lỗi"),
           h("dd", {}, event.error_category || "—"),
           h("dt", {}, "Reason"),
-          h("dd", {}, reason || "No reason recorded."),
+          h("dd", {}, reason || "Không ghi lý do."),
         ),
         detailLevel === "detailed" && hasPayload
           ? h("pre", { class: "workflow-safe-output" }, JSON.stringify(safePayload, null, 2))
@@ -665,7 +666,7 @@ export function createWorkflowVisualizer(
             const index = events.indexOf(event);
             if (index >= 0) playback.select(index);
           },
-        }, "Open event in timeline"),
+        }, "Mở trong timeline"),
       ));
   }
 
@@ -675,13 +676,13 @@ export function createWorkflowVisualizer(
       return;
     }
     const details = [
-      h("h3", {}, "Run summary"),
+      h("h3", {}, "Tóm tắt run"),
       h("p", {}, h("strong", {}, "Planner: "),
-        answerState.planner === "ollama" ? "Ollama Planner" : answerState.planner || "Not provided"),
-      h("p", {}, h("strong", {}, "Final state: "),
-        answerState.execution_status || answerState.status || "Not provided"),
+        answerState.planner || "chưa có", answerState.model ? ` · ${answerState.model}` : ""),
+      h("p", {}, h("strong", {}, "Trạng thái cuối: "),
+        answerState.execution_status || answerState.status || "chưa có"),
       h("p", { class: "muted small" },
-        "SQL and module payloads are shown from redacted trace evidence above; result rows remain in the Query response."),
+        "Payload trong timeline/evidence là bản đã che dữ liệu nhạy cảm; dòng kết quả chỉ nằm trong bảng Kết quả."),
     ];
     runDetails.replaceChildren(...details);
   }
@@ -720,13 +721,13 @@ function isTerminal(type) {
 }
 
 function formatTimestamp(value) {
-  if (!value) return "Not provided";
+  if (!value) return "chưa có";
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? String(value) : date.toLocaleString();
 }
 
 function formatDuration(value) {
-  return value === null || value === undefined ? "Not provided" : `${Math.round(value)} ms`;
+  return value === null || value === undefined ? "chưa có" : `${Math.round(value)} ms`;
 }
 
 function eventReason(event) {

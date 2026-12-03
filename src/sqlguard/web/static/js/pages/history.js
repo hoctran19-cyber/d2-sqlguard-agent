@@ -10,7 +10,7 @@ export function renderHistoryPage(container) {
   async function showHistory(errorMessage = null) {
     container.replaceChildren(
       h("div", { class: "page history-page" },
-        h("h1", { class: "page-title" }, "Query History"),
+        h("h1", { class: "page-title" }, "Lịch sử Query"),
         errorMessage
           ? h("div", { class: "error-box", role: "alert" },
             errorMessage,
@@ -62,7 +62,7 @@ export function renderHistoryPage(container) {
       }, "Sau"),
     );
     container.replaceChildren(h("div", { class: "page history-page" },
-      h("h1", { class: "page-title" }, "Query History"),
+      h("h1", { class: "page-title" }, "Lịch sử Query"),
       page.items.length
         ? h("div", { class: "history-list" }, cards)
         : h("p", { class: "muted", role: "status" }, "Chưa có lịch sử Query."),

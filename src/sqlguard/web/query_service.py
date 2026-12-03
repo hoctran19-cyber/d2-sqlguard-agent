@@ -150,12 +150,19 @@ def query_sample_payload(env: Mapping[str, str] | None = None) -> dict[str, Any]
             "planner": (env.get("SQLGUARD_PLANNER") or "demo").casefold(),
             "model": configured_model_label(env),
             "questions": [SYNTHETIC_QUESTION],
+            "probe_questions": [],
         }
     return {
         "mode": LEGACY_QUERY_MODE,
         "planner": PLANNER_NAME,
         "model": None,
         "questions": list(SAMPLE_QUESTIONS),
+        # Câu mẫu cố ý sinh lệnh không phải SELECT để minh họa Gate từ chối.
+        "probe_questions": [
+            question
+            for question, sql in SAMPLE_QUESTIONS.items()
+            if not sql.lstrip().upper().startswith("SELECT")
+        ],
     }
 
 
@@ -178,13 +185,16 @@ def business_policy() -> RolePolicy:
 
 def business_sample_payload(role: str, env: Mapping[str, str] | None = None) -> dict[str, Any]:
     env = os.environ if env is None else env
+    questions = BUSINESS_SAMPLE_QUESTIONS.get(role, ())
     return {
         "mode": BUSINESS_QUERY_MODE,
         "role": role,
         "policy": business_policy().version,
         "planner": (env.get("SQLGUARD_PLANNER") or "demo").casefold(),
         "model": configured_model_label(env),
-        "questions": list(BUSINESS_SAMPLE_QUESTIONS.get(role, ())),
+        "questions": list(questions),
+        # Câu cuối của mỗi role cố ý chạm giới hạn quyền (partial/refusal).
+        "probe_questions": list(questions[-1:]),
     }
 
 

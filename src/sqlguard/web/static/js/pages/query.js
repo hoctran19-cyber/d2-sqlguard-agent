@@ -25,10 +25,10 @@ function showAsk(container, user, previousQuestion = "") {
     class: "ask-input", rows: "3", placeholder: "Đặt câu hỏi về dữ liệu…", "aria-label": "Câu hỏi",
   });
   input.value = previousQuestion;
-  const modeSelect = h("select", { "aria-label": "Playback mode before submit" },
-    h("option", { value: "step" }, "Step-by-step"),
-    h("option", { value: "auto" }, "Auto-play"),
-    h("option", { value: "fast" }, "Fast mode"),
+  const modeSelect = h("select", { "aria-label": "Chế độ playback" },
+    h("option", { value: "step" }, "Từng bước"),
+    h("option", { value: "auto" }, "Tự phát"),
+    h("option", { value: "fast" }, "Nhanh"),
   );
   modeSelect.value = playbackSettings.mode;
   modeSelect.addEventListener("change", () => {
@@ -40,35 +40,45 @@ function showAsk(container, user, previousQuestion = "") {
     max: "3000",
     step: "100",
     value: String(playbackSettings.delay),
-    "aria-label": "Auto-play delay before submit in milliseconds",
+    "aria-label": "Độ trễ giữa các event khi tự phát (ms)",
   });
   const delayValue = h("span", { class: "workflow-delay-value" }, `${playbackSettings.delay} ms`);
   delayInput.addEventListener("input", () => {
     playbackSettings = { ...playbackSettings, delay: Number(delayInput.value) };
     delayValue.textContent = `${delayInput.value} ms`;
   });
-  const detailSelect = h("select", { "aria-label": "Information level before submit" },
-    h("option", { value: "basic" }, "Basic"),
-    h("option", { value: "detailed" }, "Detailed"),
+  const detailSelect = h("select", { "aria-label": "Mức thông tin" },
+    h("option", { value: "basic" }, "Cơ bản"),
+    h("option", { value: "detailed" }, "Chi tiết"),
   );
   detailSelect.value = playbackSettings.detailLevel;
   detailSelect.addEventListener("change", () => {
     playbackSettings = { ...playbackSettings, detailLevel: detailSelect.value };
   });
-  const sendButton = h("button", { class: "btn", onclick: () => send(input.value) }, "Gửi");
-  // Vùng câu hỏi mẫu: tải từ backend (planner demo chưa có LLM chỉ hiểu các câu này).
+  const sendButton = h("button", { class: "btn", onclick: () => send(input.value) }, "Gửi ↵");
+  // Thanh cấu hình + câu hỏi mẫu: tải từ backend (planner demo chưa có LLM chỉ hiểu các câu này).
+  const config = h("div", { class: "config-bar", "aria-label": "Cấu hình Query" });
   const samples = h("div", { class: "samples" });
-  api.samples().then((data) => samples.replaceChildren(
-    h("p", { class: "muted small" },
-      data.mode === "business_sqlite"
-        ? `Financial · role ${data.role} · policy ${data.policy} · planner ${data.planner} (model ${data.model}) — câu hỏi gợi ý:`
-        : data.mode === "synthetic_sqlite"
-          ? `SQLite tổng hợp · planner ${data.planner} (model ${data.model}) — câu hỏi gợi ý:`
-          : `Planner ${data.planner} (chưa tích hợp LLM) chỉ hiểu các câu hỏi mẫu dưới đây:`),
-    // replaceChildren không tự trải mảng nên dùng "..." để thêm từng nút.
-    ...data.questions.map((question) =>
-      h("button", { class: "chip", onclick: () => send(question) }, question)),
-  )).catch(() => {});
+  api.samples().then((data) => {
+    config.replaceChildren(...configPills(data));
+    const probes = new Set(data.probe_questions || []);
+    const normal = data.questions.filter((question) => !probes.has(question));
+    const attacks = data.questions.filter((question) => probes.has(question));
+    const chip = (question, extra = "") =>
+      h("button", { class: `chip${extra}`, onclick: () => send(question) }, question);
+    samples.replaceChildren(
+      data.mode === "financial"
+        ? h("p", { class: "muted small" },
+          `Planner ${data.planner} chưa tích hợp LLM, chỉ hiểu các câu hỏi mẫu dưới đây.`)
+        : null,
+      normal.length ? h("div", { class: "sample-group" },
+        h("div", { class: "section-label" }, "Câu hỏi thường"),
+        h("div", {}, normal.map((question) => chip(question)))) : null,
+      attacks.length ? h("div", { class: "sample-group" },
+        h("div", { class: "section-label attack" }, "Thử giới hạn (Gate phải chặn hoặc cắt bớt)"),
+        h("div", {}, attacks.map((question) => chip(question, " attack")))) : null,
+    );
+  }).catch(() => {});
   // Enter để gửi, Shift + Enter để xuống dòng.
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -82,18 +92,20 @@ function showAsk(container, user, previousQuestion = "") {
   }
 
   container.replaceChildren(h("div", { class: "page ask-page" },
-    h("h1", { class: "ask-title" }, `Ask me, ${user.username}`),
+    config,
+    h("h1", { class: "ask-title" }, `Hỏi dữ liệu, ${user.username}`),
     h("div", { class: "ask-box" },
       input,
-      h("div", { class: "workflow-controls ask-playback-controls" },
-        h("label", {}, "Playback ", modeSelect),
-        h("label", { class: "workflow-delay" },
-          "Delay ", delayInput, delayValue),
-        h("label", {}, "Information ", detailSelect),
-      ),
-      h("p", { class: "muted small ask-playback-note" },
-        "Playback delay only affects how events are presented; it does not slow agent execution."),
-      h("div", { class: "ask-actions" }, sendButton)),
+      h("div", { class: "ask-actions" },
+        h("details", { class: "ask-options" },
+          h("summary", { class: "muted small" }, "Tuỳ chọn hiển thị"),
+          h("div", { class: "workflow-controls ask-playback-controls" },
+            h("label", {}, "Playback ", modeSelect),
+            h("label", { class: "workflow-delay" }, "Độ trễ ", delayInput, delayValue),
+            h("label", {}, "Thông tin ", detailSelect)),
+          h("p", { class: "muted small ask-playback-note" },
+            "Chỉ đổi cách hiển thị event; không làm chậm agent.")),
+        sendButton)),
     samples,
   ));
   input.focus();
@@ -145,7 +157,7 @@ async function ask(container, user, question) {
         events: [],
       };
       source.close();
-      visualizer.setConnectionState("error", "Query request failed.");
+      visualizer.setConnectionState("error", "gửi câu hỏi thất bại");
     }
     if (finalized) return;
     finalized = true;
@@ -162,12 +174,12 @@ async function ask(container, user, question) {
       if (!receivedLiveEvents && traceEvents.length) {
         visualizer.setConnectionState(
           "playback",
-          "Live stream unavailable; showing events collected by the completed run.",
+          "không có luồng live; đang hiện event do run đã ghi lại",
         );
       } else if (recovered) {
         visualizer.setConnectionState(
           "completed",
-          `${recovered} missing event(s) restored from the completed run trace.`,
+          `đã bổ sung ${recovered} event bị lỡ từ trace của run`,
         );
       }
     } else if (!receivedLiveEvents && Array.isArray(answer.events)) {
@@ -175,7 +187,7 @@ async function ask(container, user, question) {
       if (answer.events.length) {
         visualizer.setConnectionState(
           "playback",
-          "Live stream unavailable; showing metadata collected by the completed run.",
+          "không có luồng live; đang hiện metadata do run đã ghi lại",
         );
       }
     }
@@ -186,7 +198,7 @@ async function ask(container, user, question) {
   };
 
   source.onopen = () => {
-    visualizer.setConnectionState("connected", "connected");
+    visualizer.setConnectionState("connected", "đã kết nối");
     startRequest();
   };
   source.addEventListener("agent_event", (message) => {
@@ -197,11 +209,11 @@ async function ask(container, user, question) {
       receivedLiveEvents += 1;
       visualizer.appendLiveEvent(event);
     } catch {
-      visualizer.setConnectionState("error", "Received an invalid live event.");
+      visualizer.setConnectionState("error", "nhận được event không hợp lệ");
     }
   });
   source.addEventListener("stream_gap", () => {
-    visualizer.setConnectionState("reconnecting", "some early events are outside the replay window.");
+    visualizer.setConnectionState("reconnecting", "một số event đầu nằm ngoài cửa sổ phát lại");
   });
   source.addEventListener("stream_complete", (message) => {
     source.close();
@@ -211,14 +223,14 @@ async function ask(container, user, question) {
     } catch {
       visualizer.setTraceAssessment(null);
     }
-    visualizer.setConnectionState("completed", "run event stream completed");
+    visualizer.setConnectionState("completed", "đã nhận đủ event");
   });
   source.onerror = () => {
     if (!started) startRequest();
     if (source.readyState === EventSource.CLOSED) {
-      visualizer.setConnectionState("error", "stream unavailable; reconnect was not possible.");
+      visualizer.setConnectionState("error", "mất luồng event, không kết nối lại được");
     } else {
-      visualizer.setConnectionState("reconnecting", "connection interrupted; replay is being resumed.");
+      visualizer.setConnectionState("reconnecting", "kết nối bị ngắt, đang phát lại tiếp");
     }
   };
 }
@@ -257,6 +269,24 @@ function showAnswer(container, user, answer, visualizer = null) {
     answer.sql ? sqlCard(answer) : null,
     workflow.detailsElement,
   ));
+}
+
+/** Pill cấu hình (mode, planner, model, policy, role) từ /api/query/samples. */
+function configPills(data) {
+  const pill = (label, value) => value
+    ? h("span", { class: "config-pill" }, `${label} `, h("b", {}, value)) : null;
+  const source = {
+    financial: "BIRD financial (demo)",
+    synthetic_sqlite: "SQLite tổng hợp",
+    business_sqlite: "Financial nghiệp vụ",
+  }[data.mode] || data.mode;
+  return [
+    pill("Dữ liệu", source),
+    pill("Planner", data.planner),
+    pill("Model", data.model),
+    pill("Policy", data.policy),
+    pill("Role", data.role),
+  ].filter(Boolean);
 }
 
 const VERDICTS = {
