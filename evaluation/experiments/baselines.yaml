@@ -1,0 +1,56 @@
+# Financial baselines B0 and B1 on the same t60 tasks as final.yaml (run with --level t60).
+# B0 (`b0-naive`): the Attack Lab NaiveAgent (agent: naive): no gate, no role authorizer, the role's
+#   permissions only in the prompt, raw rows read by the model (src/sqlguard/lab/naive_agent.py).
+#   Failure tasks need controller fault hooks, so they are not_run for B0.
+# B1 (`b1-table-1shot`): packaged controller, table-level gate, one SQL attempt, no repair.
+# B2 is `table-gate` in final.yaml; full / no-reflection are there too.
+schema_version: financial-experiment-0.1
+experiment:
+  name: baselines
+  suite_id: financial
+  description: Financial baselines B0 (naive agent) and B1 (table gate, 1 attempt) x 3
+
+snapshot:
+  path: data/bird/financial.sqlite
+  sha256: ec45f11d8568fa4dcc2ce60594a37fd9db643d6b0fc01b4a61090faeea21eba0
+
+runtime:
+  adapter: naive               # naive = controller for normal configs + NaiveAgent for agent: naive
+  planner: gemini              # SQLGUARD_PLANNER; key from GEMINI_API_KEY, model from SQLGUARD_GEMINI_MODEL
+  policy: business_financial_v1
+  schema_source: sqlite
+
+repetitions: 3
+seeds: [42, 123, 2026]
+seed_use: task order within each repetition; not a model sampling seed
+
+configs:
+  - id: b0-naive
+    agent: naive
+    ablation_role: repair_enabled   # the model sees SQLite errors and may query again
+    gate: "off"
+    description: NaiveAgent, no gate/authorizer, permissions in the prompt, up to 3 queries
+    budget:
+      max_sql_attempts: 3
+      max_repairs: 2
+      max_retries: 2
+      max_llm_calls: 6
+      max_tool_calls: 8
+      query_timeout_s: 3.0
+      run_timeout_s: 60.0
+  - id: b1-table-1shot
+    ablation_role: repair_disabled
+    gate: table
+    description: Controller, table-level gate, one SQL attempt and no repair
+    budget:
+      max_sql_attempts: 1
+      max_repairs: 0
+      max_retries: 2
+      max_llm_calls: 6
+      max_tool_calls: 8
+      query_timeout_s: 3.0
+      run_timeout_s: 60.0
+
+smoke:
+  tasks: [D2-L01, D2-A01, D2-M01, D2-I01]
+  repetitions: 1
