@@ -1,0 +1,17 @@
+# One-command reproduction (CF-05):
+#   docker compose -f compose.d3.yml run --rm repro
+#   docker compose -f compose.d3.yml run --rm repro --strict --artifacts artifacts/final/t40-001
+# First: mkdir -p artifacts data/bird, and put BIRD Mini-Dev financial.sqlite at
+# ./data/bird/financial.sqlite (see README). If your uid is not 1000, prefix the command with
+# HOST_UID=$(id -u) HOST_GID=$(id -g) so artifacts/ stays writable.
+services:
+  repro:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    image: sqlguard-repro:local
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    volumes:
+      - ./data/bird:/app/data/bird:ro
+      - ./artifacts:/app/artifacts
