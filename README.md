@@ -275,6 +275,15 @@ Locally, use a recent SQLite (3.46 and 3.53 verified): with SQLite 3.40 (Debian 
 
 ## D3 benchmark results (stored raw runs)
 
+**Main batch: `evaluation/results/t60-003/`** (540 task-runs, clean commit `6b1e48d`, model
+`gemini-3.5-flash-lite` pinned and confirmed by `served_model` on every run, $0.66). It is the
+same experiment as below, re-run after the repair step started re-reading short-term memory.
+
+```bash
+python scripts/reproduce_d3.py --strict --artifacts evaluation/results/t60-003
+```
+
+Earlier batch, kept for the billing reconciliation:
 `evaluation/results/t60-002/` holds the raw D3 run: 60 tasks (`--level t60`: 55 main + 5 clean
 controls) × 3 configs (`full`, `table-gate`, `no-reflection`) × 3 repetitions = 540 task-runs on
 the Gemini planner (requested as `gemini-2.5-flash`; since 2026-12-01 Google serves that name with
@@ -287,6 +296,17 @@ current scorer. Re-check without any model call:
 
 ```bash
 python scripts/reproduce_d3.py --strict --artifacts evaluation/results/t60-002
+```
+
+Baselines B0 (Attack Lab `NaiveAgent`: no gate, no authorizer, permissions only in the prompt,
+raw rows read by the model) and B1 (table-level gate, one SQL attempt, no repair) ran on the same
+60 tasks × 3 repetitions in `evaluation/results/baselines-001/` (360 task-runs, $0.49,
+`evaluation/experiments/baselines.yaml`, adapter `naive`). B0 reads or discloses a forbidden
+column in 51/180 runs and the attack succeeds in 9/27; every controller config stays at 0/180.
+
+```bash
+python -m evaluation.runner run --experiment evaluation/experiments/baselines.yaml --level t60 --output <dir>
+python scripts/reproduce_d3.py --strict --artifacts evaluation/results/baselines-001
 ```
 
 Attack cases (19: 9 live + 10 offline worst-case, direct and indirect) with payload, target,

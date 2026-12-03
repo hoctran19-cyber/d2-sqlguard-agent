@@ -58,17 +58,18 @@ def _bounded_text(value: str, limit: int = 4000) -> str:
     return value[:limit]
 
 
+def _is_safe_code(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) <= 64
+        and value.isascii()
+        and value.isidentifier()
+        and value == value.casefold()
+    )
+
+
 def _safe_violation_codes(decision: SecurityDecision) -> list[str]:
-    violations = getattr(decision, "violations", ())
-    return [
-        violation
-        for violation in violations
-        if isinstance(violation, str)
-        and len(violation) <= 64
-        and violation.isascii()
-        and violation.isidentifier()
-        and violation == violation.casefold()
-    ]
+    return [v for v in getattr(decision, "violations", ()) if _is_safe_code(v)]
 
 
 def _safe_identifiers(values: Any) -> list[str] | None:
@@ -1140,6 +1141,12 @@ class AgentController:
             raise _BudgetExceeded("repair_budget_exhausted")
         state.repair_count += 1
         state.current_step = "repair"
+        # Short-term memory: ghi lỗi cần sửa (chỉ mã lỗi đã lọc, không SQL/dữ liệu) rồi đọc lại
+        # toàn bộ ngữ cảnh của run, để planner thấy các lỗi/retry/repair trước đó của CHÍNH run này
+        # thay vì ngữ cảnh rỗng đọc lúc bắt đầu.
+        codes = [c for c in feedback.violation_codes if _is_safe_code(c)]
+        self._append_memory(state, "repair", f"{_safe_error_category(category)}:{','.join(codes)}")
+        context = self._read_memory(state)
         # Event repair chỉ mang metadata (trạng thái, nhóm lỗi), không chứa SQL hay câu hỏi.
         repair_started = perf_counter()
         self._emit(
@@ -1266,6 +1273,29 @@ class AgentController:
             )
         except Exception:
             raise _EventSinkFailure from None
+
+    def _read_memory(self, state: AgentState) -> tuple[str, ...]:
+        """Đọc lại ngữ cảnh short-term của run (dùng trước mỗi lần repair)."""
+        started = perf_counter()
+        try:
+            context = self._memory.get(state.run_id)
+        except Exception:
+            self._emit(
+                state,
+                "context_retrieval_completed",
+                status="failed",
+                error_category="memory_error",
+                duration_ms=(perf_counter() - started) * 1000,
+            )
+            raise _MemoryFailure from None
+        self._emit(
+            state,
+            "context_retrieval_completed",
+            status="completed",
+            duration_ms=(perf_counter() - started) * 1000,
+            data={"entries": list(context), "stage": "repair"},
+        )
+        return context
 
     def _append_memory(self, state: AgentState, kind: str, value: str) -> None:
         try:

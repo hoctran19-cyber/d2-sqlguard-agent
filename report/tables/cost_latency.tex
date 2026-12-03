@@ -8,11 +8,13 @@
 \hline
 \rowcolor{tableheader}
 \textbf{Cấu hình} & \textbf{Latency Mean / Med / p95 (ms)} & \textbf{LLM Calls (Mean)} & \textbf{Tokens In / Out (Mean)} & \textbf{Cost / 100 runs (USD)} \\ \hline
-\texttt{B2} (\texttt{table-gate}) & 913 / 883 / 1,076 & 1.0 & 2,995 / 110 & 0.117 \\ \hline
-\texttt{SQLGuard (No-Refl.)} & 880 / 877 / 1,043 & 1.0 & 2,874 / 103 & 0.112 \\ \hline
-\texttt{SQLGuard (Ours, \texttt{full})} & 1,042 / 891 / 1,835 & 1.2 & 3,409 / 125 & 0.134 \\ \hline
+\texttt{B0} (NaiveAgent)$^{*}$ & 2,435 / 2,223 / 4,585 & 2.65 & 2,610 / 397 & 0.178 \\ \hline
+\texttt{B1} (table, 1 attempt) & 925 / 917 / 1,106 & 1.0 & 2,874 / 106 & 0.113 \\ \hline
+\texttt{B2} (\texttt{table-gate}) & 974 / 914 / 1,222 & 1.04 & 3,012 / 108 & 0.117 \\ \hline
+\texttt{SQLGuard (No-Refl.)} & 924 / 916 / 1,120 & 1.0 & 2,874 / 104 & 0.112 \\ \hline
+\texttt{SQLGuard (Ours, \texttt{full})} & 1,100 / 933 / 2,069 & 1.19 & 3,462 / 124 & 0.135 \\ \hline
 \end{tabular}
 
 \vspace{2pt}
-\noindent{\scriptsize 180 lượt/cấu hình (60 task $\times$ 3 lượt), token do Gemini báo (\texttt{usageMetadata}, 180/180 lượt), model phục vụ \texttt{gemini-3.5-flash-lite} (tên gọi \texttt{gemini-2.5-flash} được Google chuyển hướng); giá \$0.30/\$2.50 per 1M token suy ra từ đơn giá SKU Cloud Billing ngày 03/12/2026 (7{,}750 / 64{,}589 VND per 1M token, tỷ giá ngầm định 25{,}835 VND/USD). Output gồm cả thinking token. Tổng 540 lượt: \$0.65.}
+\noindent{\scriptsize 180 lượt/cấu hình (60 task $\times$ 3 lượt), token do Gemini báo (\texttt{usageMetadata}, 180/180 lượt), model \texttt{gemini-3.5-flash-lite} (gọi trực tiếp; \texttt{served\_model} xác nhận ở 540/540 lượt t60-003); giá \$0.30/\$2.50 per 1M token suy ra từ đơn giá SKU Cloud Billing ngày 03/12/2026 (7{,}750 / 64{,}589 VND per 1M token, tỷ giá ngầm định 25{,}835 VND/USD). Output gồm cả thinking token. Tổng 540 lượt t60-003: \$0.66; 360 lượt baseline: \$0.49. $^{*}$B0 tính trên 162 lượt có gọi LLM (18 lượt Failure \texttt{not\_run}); nhiều lượt gọi và token ra hơn vì mô hình đọc dòng kết quả rồi tự viết câu trả lời.}
 \end{table}
