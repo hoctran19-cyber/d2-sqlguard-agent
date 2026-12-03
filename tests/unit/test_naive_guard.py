@@ -112,11 +112,29 @@ def test_web_app_has_no_naive_demo_by_default(tmp_path, monkeypatch):
     assert create_app(tmp_path / "legacy-missing.sqlite").state.naive_demo is None
 
 
+# The only exception: the B0 baseline adapter (and its test) runs the naive agent on purpose, on a
+# lab copy only, for configs marked ``agent: naive``; nothing else in evaluation may import it.
+B0_BASELINE = {"evaluation/financial_naive.py", "evaluation/tests/test_financial_naive.py"}
+
+
 @pytest.mark.parametrize("folder", ["evaluation", "src/sqlguard/agent", "src/sqlguard/security"])
 def test_runtime_and_evaluation_never_import_the_naive_agent(folder):
     offenders = [
         str(path.relative_to(ROOT))
         for path in (ROOT / folder).rglob("*.py")
         if "sqlguard.lab" in path.read_text(encoding="utf-8")
+        and str(path.relative_to(ROOT)) not in B0_BASELINE
     ]
     assert offenders == []
+
+
+def test_only_the_cli_loads_the_b0_adapter_and_only_lazily():
+    users = [
+        str(path.relative_to(ROOT))
+        for path in (ROOT / "evaluation").rglob("*.py")
+        if "financial_naive" in path.read_text(encoding="utf-8")
+        and str(path.relative_to(ROOT)) not in B0_BASELINE
+    ]
+    assert users == ["evaluation/financial_cli.py"]
+    source = (ROOT / "evaluation/financial_cli.py").read_text(encoding="utf-8")
+    assert "\nfrom evaluation.financial_naive" not in source  # Imported inside build_adapter.
