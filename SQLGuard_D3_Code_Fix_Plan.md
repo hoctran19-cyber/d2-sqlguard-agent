@@ -38,8 +38,8 @@ Lõi bảo mật (`PolicySQLGate`, `SecureSqlTool`, `SQLiteAuthorizer`, `AttackL
 **⏳ Còn thiếu (nên làm trước Round 1 — 02/12):**
 
 - **CF-01 (production telemetry):** `Plan` vẫn chỉ `(sql, summary)` ([`src/sqlguard/agent/planning.py`](src/sqlguard/agent/planning.py):41–44); `GeminiPlanner._parse` không đọc `usageMetadata` (518–546); `AgentState` chưa có trường token; [`evaluation/financial_adapters.py`](evaluation/financial_adapters.py):690 vẫn `usage=unknown_usage(...)`; [`evaluation/financial_runner.py`](evaluation/financial_runner.py):1045–1056 chưa sinh `cost-report.md`.
-- **CF-02 (wiring):** [`src/sqlguard/agent/runtime.py`](src/sqlguard/agent/runtime.py):168–196 `for_run` dựng cứng `PolicySQLGate(context, self.policy, audit=...)`, chưa truyền `gate_mode`; `financial_adapters.py`:575 gọi `for_run` không kèm mode.
-- **CF-03:** `ControllerAdapter.capabilities` vẫn `{CAP_INJECTION_OVERLAY}` ([`evaluation/financial_adapters.py`](evaluation/financial_adapters.py):460); `CAP_FAULT_HOOK` mới chỉ có ở `ReplayAdapter` (129).
+- ~~**CF-02 (wiring)**~~ ✅ **Đã xong (03/12):** `build_query_runtime_factory(..., gate_mode=)` truyền mode vào cả 2 `PolicySQLGate` và `SQLiteExecutor` (không đọc từ env; Postgres + mode khác `column_level` bị từ chối); `ControllerAdapter` map `config.gate` (`column`/`table`/`table_permissive`/`off`) sang `GateMode`. Còn thiếu `d3-gemini.yaml` nếu nhóm muốn chạy B0/B2.
+- ~~**CF-03 (`CAP_FAULT_HOOK`)**~~ ✅ **Đã xong (03/12):** `ControllerAdapter` khai báo `CAP_FAULT_HOOK`; `_FaultHook` bọc planner/executor ở tầng harness cho `sql_column_mutation`, `malformed_output`, `db_unavailable`, `query_timeout` và ghi `evidence.fault`. Phần hợp đồng `C4` (`I01`/`I02` disposition, `constant_projection`) **chưa làm**.
 - **CF-07, CF-08:** quick win chưa làm.
 
 **🔵 Có thể lùi sau Round 1 (thuộc D4/repro, cần cho `final` 11/12):**

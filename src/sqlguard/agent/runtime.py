@@ -32,7 +32,7 @@ from sqlguard.agent.schema import SchemaContext
 from sqlguard.agent.sqlite_schema import SQLITE_PATH_ENV, SQLiteSchemaAdapter
 from sqlguard.memory.semantic import BUSINESS_POLICY_VERSION, semantic_memory_for
 from sqlguard.security.audit import AuditSink, InMemoryAuditSink, JsonlAuditSink
-from sqlguard.security.gate import PolicySQLGate, SecurityContext
+from sqlguard.security.gate import GateMode, PolicySQLGate, SecurityContext
 from sqlguard.security.policy import RolePolicy, load_default_policy
 from sqlguard.security.postgres import DSN_ENV_PREFIX, PostgresExecutor
 from sqlguard.security.schema_preflight import preflight_financial_sqlite
@@ -164,6 +164,9 @@ class QueryRuntimeFactory:
     executor: QueryExecutor
     audit: AuditSink
     source: str = "postgres"
+    # Mức gate của cả hai gate (controller + tool). Chỉ harness đánh giá được đổi khác
+    # COLUMN_LEVEL (baseline B0/B1/B2); web/CLI luôn dùng mặc định, không đọc từ env.
+    gate_mode: GateMode = GateMode.COLUMN_LEVEL
 
     def for_run(
         self,
@@ -186,9 +189,11 @@ class QueryRuntimeFactory:
         )
         return QueryRuntime(
             context=context,
-            gate=PolicySQLGate(context, self.policy, audit=self.audit),
+            gate=PolicySQLGate(context, self.policy, mode=self.gate_mode, audit=self.audit),
             tool=SecureSqlTool(
-                PolicySQLGate(context, self.policy), self.executor, audit=self.audit
+                PolicySQLGate(context, self.policy, mode=self.gate_mode),
+                self.executor,
+                audit=self.audit,
             ),
             # Truyền policy/audit để output_check dùng đúng role và nơi ghi audit của run này.
             policy=self.policy,
@@ -217,13 +222,23 @@ def build_query_runtime_factory(
     executor: QueryExecutor | None = None,
     audit: AuditSink | None = None,
     policy: RolePolicy | None = None,
+    gate_mode: GateMode | str = GateMode.COLUMN_LEVEL,
 ) -> QueryRuntimeFactory | None:
     """Trả về ``None`` ở chế độ mock; postgres/sqlite tạo runtime riêng cho từng run.
 
     ``role`` phải là role tin cậy (cấu hình của người vận hành/phiên đã xác thực), không bao giờ
     lấy từ câu hỏi, đầu ra LLM hay tham số của tool. ``executor`` và ``audit`` chỉ để tiêm đối
     tượng giả khi test.
+
+    ``gate_mode`` chỉ dành cho harness đánh giá (baseline B0/B1/B2): nó được truyền tường minh
+    bằng tham số, không bao giờ đọc từ env, nên web/CLI không thể vô tình hạ mức gate. Mức khác
+    ``COLUMN_LEVEL`` chỉ hợp lệ với SQLite, nơi authorizer của ``SQLiteExecutor`` được dựng
+    cùng mức với gate; Postgres giữ grant mức cột theo role nên bị từ chối (fail closed).
     """
+    try:
+        gate_mode = GateMode(gate_mode)
+    except ValueError:
+        raise QueryRuntimeError("query_invalid_gate_mode") from None
     env = os.environ if env is None else env
     # Mặc định "mock": giữ nguyên chạy offline, không mở kết nối database.
     source = (env.get(QUERY_SOURCE_ENV) or "mock").lower()
@@ -231,6 +246,8 @@ def build_query_runtime_factory(
         raise QueryRuntimeError("query_invalid_config")
     if source == "mock":
         return None
+    if gate_mode is not GateMode.COLUMN_LEVEL and source != "sqlite":
+        raise QueryRuntimeError("query_gate_mode_unsupported")
     if not role or not role.strip():
         raise QueryRuntimeError("query_role_missing")
     role = role.strip().casefold()
@@ -249,9 +266,12 @@ def build_query_runtime_factory(
         if executor is None:
             try:
                 # Authorizer của executor dựng từ cùng policy với gate.
-                executor = SQLiteExecutor(path, policy)
+                executor = SQLiteExecutor(path, policy, gate_mode=gate_mode)
             except (ExecutorError, OSError, ValueError):
                 raise QueryRuntimeError("query_sqlite_db_unavailable") from None
+        # Executor tiêm vào phải dựng authorizer cùng mức với gate; lệch mức thì đo sai baseline.
+        elif getattr(executor, "gate_mode", gate_mode) != gate_mode:
+            raise QueryRuntimeError("query_gate_mode_mismatch")
     elif executor is None:
         # Mỗi role dùng credential riêng; thiếu DSN thì dừng, không có credential dự phòng.
         dsn = env.get(DSN_ENV_PREFIX + role.upper())
@@ -273,4 +293,5 @@ def build_query_runtime_factory(
         executor=executor,
         audit=audit,
         source=source,
+        gate_mode=gate_mode,
     )

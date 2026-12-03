@@ -81,7 +81,8 @@ def test_validate_blocks_on_snapshot_and_runtime_policy(tmp_path):
     statuses = _statuses(cli.validate(experiment))
     assert statuses["snapshot"] == "fail"
     assert statuses["runtime_policy"] == "fail"  # Task roles absent from the runtime policy.
-    assert statuses["capabilities"] == "warn"
+    # The controller now declares fault hooks and every gate level: no task is not_run.
+    assert "capabilities" not in statuses and statuses["configs"] == "ok"
     unknown = _statuses(cli.validate(experiment, adapter_override="replay", tasks=["D2-X99"]))
     assert unknown["tasks"] == "fail"
 

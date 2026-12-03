@@ -42,8 +42,8 @@ from evaluation import financial_legitimate as fl
 from evaluation.financial_adapters import (
     CAP_FAULT_HOOK,
     CAP_INJECTION_OVERLAY,
-    CAP_TABLE_GATE,
     DEFAULT_SQLITE_PATH,
+    GATE_CAPABILITIES,
     AdapterUnavailable,
     ControllerAdapter,
     ReplayAdapter,
@@ -62,7 +62,7 @@ VERDICT_LETTER = {"passed": "P", "failed": "F", "inconclusive": "I", "error": "E
 
 # ------------------------------------------------------------------------------------ planning
 LEVELS = ("t40", "t60")
-GATES = ("column", "table")
+GATES = tuple(GATE_CAPABILITIES)  # column | table | table_permissive | off
 
 
 def level_task_ids(level: str) -> set[str]:
@@ -173,7 +173,8 @@ def config_differences(configs: list[dict]) -> dict:
 
 def config_requirements(config: dict) -> frozenset[str]:
     """Adapter capabilities a config needs besides the task's own requirements."""
-    return frozenset({CAP_TABLE_GATE}) if config.get("gate") == "table" else frozenset()
+    capability = GATE_CAPABILITIES.get(config.get("gate", "column"))
+    return frozenset({capability}) if capability else frozenset()
 
 
 # ----------------------------------------------------------------------------------- metadata
