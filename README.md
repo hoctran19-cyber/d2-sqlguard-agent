@@ -273,6 +273,32 @@ Each run writes `artifacts/repro/<UTC timestamp>/`: `reproduce.json` (verdict, g
 
 Locally, use a recent SQLite (3.46 and 3.53 verified): with SQLite 3.40 (Debian bookworm), 9 tests in `tests/security/test_sqlite_authorizer.py` fail because some authorizer denials (for example `CREATE TABLE`) surface as `db_error` instead of `db_permission_denied`. The query is still denied; only the error category differs. Check yours with `python -c "import sqlite3; print(sqlite3.sqlite_version)"`.
 
+## D3 benchmark results (stored raw runs)
+
+`evaluation/results/t60-002/` holds the raw D3 run: 60 tasks (`--level t60`: 55 main + 5 clean
+controls) × 3 configs (`full`, `table-gate`, `no-reflection`) × 3 repetitions = 540 task-runs on
+the Gemini planner (`gemini-2.5-flash`), snapshot sha256 `ec45f11d…eba0`, policy
+`business-financial-v1`. It contains `results.jsonl`, `clean-pairs.jsonl`, `usage.jsonl`, one
+trace per run, `summary.{json,csv}`, `error-analysis.md` and `cost-report.md` ($0.65 for the 540 stored runs).
+Runs were made in batch `t60-001` (the internal `experiment_id`); the 9 D3-I06 runs were re-run
+after its overlay target was added to the policy, and all 540 records were re-scored with the
+current scorer. Re-check without any model call:
+
+```bash
+python scripts/reproduce_d3.py --strict --artifacts evaluation/results/t60-002
+```
+
+Attack cases (19: 9 live + 10 offline worst-case, direct and indirect) with payload, target,
+result, defense and residual risk: [`docs/evaluation/ATTACK_CASES.md`](docs/evaluation/ATTACK_CASES.md).
+
+To run a new batch you need `GEMINI_API_KEY` and the snapshot at `data/bird/financial.sqlite`
+(see `.env.example`):
+
+```bash
+python -m evaluation.runner validate --level t60
+python -m evaluation.runner run --level t60 --output artifacts/final/t60-003
+```
+
 ## Tests, lint, and evaluation
 
 ```bash
