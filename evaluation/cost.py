@@ -87,13 +87,20 @@ def run_usage(
     provider: str | None,
     model: str | None,
     prices: PriceTable | None,
+    served_models: Any = (),
 ) -> dict[str, Any]:
-    """Usage line for one run. ``token_usage`` is a ``TokenUsage`` or ``None``."""
+    """Usage line for one run. ``token_usage`` is a ``TokenUsage`` or ``None``.
+
+    ``served_models`` are the models the provider reported serving (Gemini ``modelVersion``).
+    When exactly one was served, it is the billed model, so its price is used.
+    """
+    served = sorted(set(served_models or ()))
     usage: dict[str, Any] = {
         "llm_calls": llm_calls,
         "usage_reported_calls": reported_calls,
         "provider": provider,
         "model": model,
+        "served_model": served[0] if len(served) == 1 else (served or None),
         "input_tokens": None,
         "output_tokens": None,
         "thought_tokens": None,
@@ -109,7 +116,8 @@ def run_usage(
     if token_usage is not None:
         usage.update(token_usage.to_payload())
     complete = token_usage is not None and reported_calls >= llm_calls
-    price = prices.lookup(provider, model) if prices is not None else None
+    billed = served[0] if len(served) == 1 else model
+    price = prices.lookup(provider, billed) if prices is not None and len(served) <= 1 else None
     if price is not None:
         usage["price_ref"] = price.key
     if complete and price is not None:

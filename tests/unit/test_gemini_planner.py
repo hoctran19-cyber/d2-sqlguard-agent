@@ -77,7 +77,7 @@ def test_success_and_request_shape(http):
     request, timeout = http["calls"][0]
     payload = json.loads(request.data)
     assert request.full_url == (
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     )
     assert payload["generationConfig"]["temperature"] == 0
     assert payload["generationConfig"]["responseMimeType"] == "application/json"
@@ -250,3 +250,14 @@ def test_runtime_builds_gemini_planner_for_role():
     )
     assert isinstance(planner, GeminiPlanner)
     assert planner._role == "sales"
+
+
+def test_served_model_version_is_recorded(http):
+    # Google answers a retired model name with its successor and says so in ``modelVersion``.
+    body = json.loads(plan_body(sql="SELECT 1", summary="s"))
+    planner = gemini(model="gemini-2.5-flash")
+    for served in ("gemini-3.5-flash-lite", "bad name/../x"):
+        http["result"] = FakeResponse(json.dumps({**body, "modelVersion": served}).encode())
+        plan(planner)
+    assert planner.model == "gemini-2.5-flash"
+    assert planner.served_models == {"gemini-3.5-flash-lite"}  # Unsafe names are dropped.

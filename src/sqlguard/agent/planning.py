@@ -32,7 +32,9 @@ DEFAULT_OLLAMA_MODEL = "qwen3:8b"
 DEFAULT_OLLAMA_TIMEOUT_SECONDS = 60.0
 
 DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+# Since 2026-12-01 Google serves ``gemini-2.5-flash`` calls with ``gemini-3.5-flash-lite``
+# (the response's ``modelVersion`` says so); pin the model that actually answers.
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_TIMEOUT_SECONDS = 30.0
 GEMINI_API_KEY_ENV = "GEMINI_API_KEY"
 _GEMINI_MODEL_NAME = re.compile(r"[A-Za-z0-9._-]+")
@@ -472,6 +474,9 @@ class GeminiPlanner(LLMPlanner):
         )
         self._url = f"{url.rstrip('/')}/models/{model}:generateContent"
         self._api_key = api_key.strip()
+        # ``modelVersion`` of each response: the model Google actually served, which can differ
+        # from the requested name when Google redirects a retired model.
+        self.served_models: set[str] = set()
 
     @property
     def request_parameters(self) -> dict[str, Any]:
@@ -545,6 +550,9 @@ class GeminiPlanner(LLMPlanner):
             raise PlannerError("Gemini response is not valid JSON") from None
         if not isinstance(data, dict):
             raise PlannerError("Gemini response must be a JSON object")
+        served = data.get("modelVersion")
+        if isinstance(served, str) and _GEMINI_MODEL_NAME.fullmatch(served):
+            self.served_models.add(served)
         usage = gemini_usage(data.get("usageMetadata"))
         with _attach_usage(usage):
             return replace(self._parse_candidate(data), usage=usage)
