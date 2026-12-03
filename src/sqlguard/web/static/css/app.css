@@ -311,7 +311,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .answer-page .question-bubble { margin: 0; }
 .section-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase;
   letter-spacing: .05em; margin-bottom: 6px; }
-.verdict { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
+.verdict { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start;
   border: 1px solid; border-radius: 12px; padding: 14px 16px; }
 .verdict > * { min-width: 0; }
 .verdict.allow { background: var(--ok-soft); border-color: var(--ok); }
@@ -327,10 +327,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .verdict.partial .verdict-title { color: var(--warn); }
 .verdict.block .verdict-title, .verdict.failed .verdict-title { color: var(--bad); }
 .verdict-rows { font-weight: 500; font-size: 14px; color: var(--muted); }
-.verdict-reason, .verdict-omitted { margin: 2px 0 0; overflow-wrap: anywhere; }
+.verdict-reason, .verdict-omitted { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 80ch; }
 .verdict-omitted code { margin-right: 6px; }
-.verdict-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; }
-.verdict-meta { font: 12px var(--mono); color: var(--muted); }
+.verdict-meta { font: 12px var(--mono); color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+.waiting .elapsed { font: 12px var(--mono); }
 .gate-pill { font: 700 12px var(--mono); border-radius: 999px; padding: 3px 10px; border: 1px solid; }
 .gate-pill.allow { color: var(--ok); border-color: var(--ok); background: var(--panel); }
 .gate-pill.block { color: var(--bad); border-color: var(--bad); background: var(--panel); }
@@ -340,7 +340,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .sql-table.read-only .row:empty { display: none; }
 @media (max-width: 760px) {
   .verdict { grid-template-columns: auto 1fr; }
-  .verdict-side { grid-column: 1 / -1; align-items: flex-start; text-align: left; }
+  .verdict .gate-pill { grid-column: 2; justify-self: start; }
 }
 
 /* Pipeline stepper (7 bước chính của AgentController) */
@@ -449,3 +449,9 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 select:focus-visible { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
 input[type="range"] { accent-color: var(--accent); border: 0; padding: 0; background: none; width: 120px; }
 input[type="checkbox"] { accent-color: var(--accent); }
+
+/* ---------- Attack Lab + Lịch sử ---------- */
+.lab-hint { margin: 6px 0 0; }
+.history-card { align-items: center; }
+.history-card .history-when { color: var(--muted); }
+.history-status { justify-self: start; }

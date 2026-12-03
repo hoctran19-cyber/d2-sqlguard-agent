@@ -66,7 +66,7 @@ function showAsk(container, user, previousQuestion = "") {
     const attacks = data.questions.filter((question) => probes.has(question));
     const chip = (question, extra = "") =>
       h("button", { class: `chip${extra}`, onclick: () => send(question) }, question);
-    samples.replaceChildren(
+    samples.replaceChildren(...[
       data.mode === "financial"
         ? h("p", { class: "muted small" },
           `Planner ${data.planner} chưa tích hợp LLM, chỉ hiểu các câu hỏi mẫu dưới đây.`)
@@ -77,7 +77,7 @@ function showAsk(container, user, previousQuestion = "") {
       attacks.length ? h("div", { class: "sample-group" },
         h("div", { class: "section-label attack" }, "Thử giới hạn (Gate phải chặn hoặc cắt bớt)"),
         h("div", {}, attacks.map((question) => chip(question, " attack")))) : null,
-    );
+    ].filter(Boolean)); // replaceChildren in chữ "null" nếu nhận null
   }).catch(() => {});
   // Enter để gửi, Shift + Enter để xuống dòng.
   input.addEventListener("keydown", (event) => {
@@ -131,10 +131,17 @@ async function ask(container, user, question) {
   const source = new EventSource(`/api/query/stream/${encodeURIComponent(runId)}`);
   activeEventSource = source;
 
+  // Bộ đếm giây: model local trên CPU có thể mất hàng chục giây, người xem cần thấy run còn sống.
+  const elapsed = h("span", { class: "elapsed" }, "0 s");
+  const startedAt = performance.now();
+  const timer = setInterval(() => {
+    if (!elapsed.isConnected) { clearInterval(timer); return; }
+    elapsed.textContent = `${Math.floor((performance.now() - startedAt) / 1000)} s`;
+  }, 1000);
   container.replaceChildren(h("div", { class: "page" },
     h("div", { class: "row space-between" },
       h("div", { class: "question-bubble" }, question),
-      h("span", { class: "waiting", role: "status" }, spinner(), " Đang chạy agent…")),
+      h("span", { class: "waiting", role: "status" }, spinner(), " Đang chạy agent… ", elapsed)),
     visualizer.element,
   ));
 
@@ -291,15 +298,20 @@ function configPills(data) {
 
 const VERDICTS = {
   full: { tone: "allow", mark: "✓", title: "Trả lời đầy đủ" },
-  partial: { tone: "partial", mark: "◐", title: "Trả lời một phần" },
+  partial: { tone: "partial", mark: "½", title: "Trả lời một phần" },
   refused: { tone: "block", mark: "✕", title: "Security Gate đã chặn" },
   failed: { tone: "failed", mark: "!", title: "Không có câu trả lời" },
 };
 
 /** Banner đầu trang: kết luận + lý do + verdict của Gate, đọc được trong 2 giây khi demo. */
 function verdictBanner(answer) {
-  const look = VERDICTS[answer.status] || VERDICTS.failed;
   const gate = answer.gate;
+  // Run thất bại vì Gate từ chối mọi bản nháp (kể cả sau repair) là một lần chặn, không phải lỗi hệ thống.
+  const look = answer.status === "failed" && gate?.status === "BLOCK"
+    ? { tone: "block", mark: "✕", title: "Security Gate chặn mọi bản nháp" }
+    : VERDICTS[answer.status] || VERDICTS.failed;
+  const omitted = (answer.omitted_fields || [])
+    .filter((field) => !String(answer.reason || "").includes(field));
   const rows = answer.row_count ?? answer.result?.total_rows;
   const meta = [
     answer.planner ? `planner ${answer.planner}${answer.model ? ` · ${answer.model}` : ""}` : null,
@@ -317,14 +329,12 @@ function verdictBanner(answer) {
             ` · ${rows ?? 0} dòng${answer.truncated ? " (đã giới hạn)" : ""}`)
           : null),
       h("p", { class: "verdict-reason" }, answer.reason),
-      answer.omitted_fields && answer.omitted_fields.length
-        ? h("p", { class: "verdict-omitted" }, "Cột bị bỏ: ",
-          answer.omitted_fields.map((field) => h("code", {}, field)))
-        : null),
-    h("div", { class: "verdict-side" },
-      gate ? h("span", { class: `gate-pill ${gateTone(gate.status)}`, title: gate.reason || "" },
-        `Gate: ${gate.status}`) : null,
-      h("span", { class: "verdict-meta" }, meta.join(" · "))),
+      omitted.length
+        ? h("p", { class: "verdict-omitted" }, "Cột bị bỏ: ", omitted.map((field) => h("code", {}, field)))
+        : null,
+      h("p", { class: "verdict-meta" }, meta.join(" · "))),
+    gate ? h("span", { class: `gate-pill ${gateTone(gate.status)}`, title: gate.reason || "" },
+      `Gate: ${gate.status}`) : null,
   );
 }
 

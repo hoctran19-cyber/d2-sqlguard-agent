@@ -321,7 +321,9 @@ export function createWorkflowVisualizer(
     return h("li", { class: `pipeline-step ${status || "pending"}` },
       h("button", {
         type: "button",
-        class: `pipeline-step-button${selectable && selectedIndex === eventIndex ? " focused" : ""}`,
+        // Chỉ đánh dấu khi người xem đang duyệt event (bấm bước/timeline hoặc playback),
+        // không phải event cuối được tự chọn khi theo dõi live.
+        class: `pipeline-step-button${selectable && !followLive && selectedIndex === eventIndex ? " focused" : ""}`,
         disabled: !selectable,
         "data-node": nodeId,
         "aria-label": `${STEP_LABELS[nodeId]}: ${look.text}`,
@@ -429,9 +431,11 @@ export function createWorkflowVisualizer(
     if (databaseFailure) {
       return `Database báo ${databaseFailure.error_category}; trace không có event repair.`;
     }
-    return visibleEvents.length
+    if (!visibleEvents.length) return "Đang chờ event…";
+    // Chỉ kết luận "không có repair" khi run đã có event kết thúc.
+    return visibleEvents.some((event) => isTerminal(event.event_type))
       ? "Không có repair hay retry trong run này."
-      : "Đang chờ event…";
+      : "Đang chạy…";
   }
 
   function renderPlaybackButtons() {
