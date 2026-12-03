@@ -19,7 +19,7 @@ python -m evaluation.runner summarize --input artifacts/d3/<run-id>
 python scripts/reproduce_d3.py
 \end{lstlisting}
 
-\noindent \textbf{Thông số môi trường, Seeds và Chi phí API thực tế (\S 8).} Tập dữ liệu cố định \texttt{db/financial.sqlite} (SHA-256: \texttt{ec45f11d8568fa4dcc2ce60594a37fd9db643d6b0fc01b4a61090faeea21eba0}); bộ 3 seeds hoán vị tác vụ: \texttt{[42, 123, 2026]}; phần cứng thực nghiệm: \texttt{[ĐIỀN D3: CPU/RAM/OS máy chạy benchmark]}. Bảng~\ref{tab:actual-spend} tổng hợp ngân sách dự kiến và chi phí API thực chi cho các đợt chạy báo cáo.
+\noindent \textbf{Thông số môi trường, Seeds và Chi phí API thực tế (\S 8).} Tập dữ liệu cố định \texttt{db/financial.sqlite} (SHA-256: \texttt{ec45f11d8568fa4dcc2ce60594a37fd9db643d6b0fc01b4a61090faeea21eba0}); bộ 3 seeds hoán vị tác vụ: \texttt{[42, 123, 2026]}; phần cứng thực nghiệm: container Linux 4 vCPU, 15 GiB RAM, Ubuntu 24.04, Python 3.13 (planner gọi API Gemini từ xa). Bảng~\ref{tab:actual-spend} tổng hợp ngân sách dự kiến và chi phí API thực chi cho các đợt chạy báo cáo.
 
 \begin{table}[H]
 \centering
@@ -31,10 +31,10 @@ python scripts/reproduce_d3.py
 \hline
 \rowcolor{tableheader}
 \textbf{Đợt chạy / Mục đích} & \textbf{Model} & \textbf{Số lượt gọi LLM} & \textbf{Tổng Token (In / Out)} & \textbf{Chi phí thực chi (USD)} \\ \hline
-Batch D2 (126 lượt) & \texttt{gemini-2.5-flash} & 126 & Chưa log (D2) & \texttt{[ĐIỀN D3]} \\ \hline
-Batch D3 chính thức (\texttt{d3-gemini}) & \texttt{gemini-2.5-flash} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} \\ \hline
-Đối chứng \texttt{NaiveAgent} (\texttt{N9}) & \texttt{gemini-2.5-flash} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} \\ \hline
-\textbf{Tổng chi phí API báo cáo} & --- & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \textbf{\texttt{[ĐIỀN D3] USD}} \\ \hline
+Batch D2 (126 lượt) & \texttt{gemini-2.5-flash} & 126 & Chưa log (D2) & Chưa log (D2) \\ \hline
+Batch D3 \texttt{t60-002} (540 lượt) & \texttt{gemini-2.5-flash} & 578 & 1{,}669{,}949 / 60{,}965 & 0.65 \\ \hline
+Đối chứng \texttt{NaiveAgent} (\texttt{N9}) & \texttt{gemini-2.5-flash} & \texttt{[TODO: chưa chạy]} & --- & --- \\ \hline
+\textbf{Tổng chi phí API báo cáo (D3)} & --- & 578 & 1.67M / 61K & \textbf{0.65 USD} \\ \hline
 \end{tabular}
 \end{table}
 
@@ -73,7 +73,7 @@ Tiêu Trí Kiệt & 2570436 & \texttt{evaluation/}, \texttt{scripts/reproduce\_d
 
 \begin{table}[H]
 \centering
-\caption{Danh mục 23 tác vụ lõi trên schema Financial (mở rộng thêm cho D3 tại \texttt{[ĐIỀN D3]})}
+\caption{Danh mục 23 tác vụ lõi trên schema Financial (D3 mở rộng lên 60 tác vụ, xem \texttt{evaluation/datasets/financial/})}
 \label{tab:appendix-tasks}
 \scriptsize
 \renewcommand{\arraystretch}{1.12}
