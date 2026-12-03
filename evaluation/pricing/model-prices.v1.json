@@ -9,7 +9,7 @@
     "Gemini 2.5 Pro / 3.1 Pro prices apply to prompts <= 200k tokens; SQLGuard planner prompts stay far below that.",
     "Ollama runs locally: API cost is 0. Hardware and energy are not counted.",
     "Re-check the source before a final run; prices change. Override with SQLGUARD_PRICING_FILE.",
-    "gemini-3.5-flash-lite: PROVISIONAL, not yet read off the official page; same rate as 2.5 Flash per a third-party check (digitalapplied.com, 2026-11-27) and consistent with the Gemini console bill for t60 (600 calls, 17,522 VND). Confirm with the billing SKU unit price.",
+    "gemini-3.5-flash-lite: derived from the Cloud Billing SKUs on 2026-12-03 (input SKU 7207-AF1D-C15D: 13,450 VND / 1,735,423 tokens; output SKU 5904-BFA2-5FD5: 4,072 VND / 63,045 tokens), i.e. 7,750 and 64,589 VND per 1M = $0.30 / $2.50 at the bill's implied 25,835 VND/USD. Matches a third-party check (digitalapplied.com, 2026-11-27).",
     "Since 2026-12-01 gemini-2.5-flash calls are served by gemini-3.5-flash-lite and billed at its rate; usage lines price the served model (modelVersion)."
   ],
   "models": {

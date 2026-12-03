@@ -40,7 +40,7 @@ Batch D3 \texttt{t60-002} (540 lượt) & \texttt{gemini-3.5-flash-lite}$^{*}$ &
 
 \noindent {\footnotesize $^{*}$Code gọi tên \texttt{gemini-2.5-flash}; từ 01/12/2026 Google phục vụ tên này bằng \texttt{gemini-3.5-flash-lite}. Response trả về \texttt{modelVersion: gemini-3.5-flash-lite} và Gemini console chỉ ghi nhận model này trong ngày chạy. Từ commit sau batch, planner pin \texttt{gemini-3.5-flash-lite} và ghi \texttt{served\_model} vào \texttt{usage.jsonl}.}
 
-\noindent \textbf{Kiểm chứng chi phí với Gemini console.} Bảng~\ref{tab:billing-recon} so sánh telemetry của harness (\texttt{usageMetadata} từng response) với Gemini API console (project của nhóm, khung 1 ngày, ảnh chụp 03/12/2026). Trong ngày đó key chỉ dùng cho hai đợt: \texttt{smoke-001} (22 lượt gọi) và t60 (578 lượt gọi). Số request khớp tuyệt đối; token lệch dưới 0.2\%, nhiều khả năng do console làm tròn theo khung giờ hoặc tính thêm token hệ thống (suy đoán, chưa kiểm chứng).
+\noindent \textbf{Kiểm chứng chi phí với Gemini console.} Bảng~\ref{tab:billing-recon} so sánh telemetry của harness (\texttt{usageMetadata} từng response) với Gemini API console (project của nhóm, khung 1 ngày, ảnh chụp 03/12/2026). Trong ngày đó key chỉ dùng cho hai đợt: \texttt{smoke-001} (22 lượt gọi) và t60 (578 lượt gọi). Số request khớp tuyệt đối; token lệch dưới 0.2\%, nhiều khả năng do console làm tròn theo khung giờ hoặc tính thêm token hệ thống (suy đoán, chưa kiểm chứng). Đơn giá lấy từ hai SKU Gemini API trên Cloud Billing (input \texttt{7207-AF1D-C15D}: 13{,}450 VND; output \texttt{5904-BFA2-5FD5}: 4{,}072 VND), tương ứng \$0.30/\$2.50 per 1M token; tỷ lệ output/input 8.33 đúng bằng 2.50/0.30. Phần của batch t60 là \$0.653 $\approx$ 16{,}880 VND.
 
 \begin{table}[htbp]
 \centering
@@ -54,7 +54,7 @@ Batch D3 \texttt{t60-002} (540 lượt) & \texttt{gemini-3.5-flash-lite}$^{*}$ &
 Requests & 600 & 600 (578 + 22) & 0 \\ \hline
 Input tokens & 1{,}735{,}423 & 1{,}732{,}576 & $-$2{,}847 (0.16\%) \\ \hline
 Output tokens & 63{,}045 & 62{,}956 & $-$89 (0.14\%) \\ \hline
-Chi phí & 17{,}522 VND & \$0.678 (giá tạm \$0.30/\$2.50) & \texttt{[TODO: đơn giá SKU]} \\ \hline
+Chi phí & 17{,}522 VND & \$0.678 $\times$ 25{,}835 = 17{,}516 VND & $-$6 VND (0.03\%) \\ \hline
 \end{tabular}
 \end{table}
 
