@@ -1,6 +1,7 @@
 // Sidebar bên trái của trang /home.
 //  - Header: tên ứng dụng "SQLGuard".
-//  - Thân: item "Query" và nhóm "Database" (tiêu đề, không bấm được) chứa danh sách bảng.
+//  - Thân: nhóm "Hỏi đáp" (Query, Lịch sử), "Demo bảo mật" (Attack Lab, Naive vs SQLGuard)
+//    và nhóm "Dữ liệu" thu gọn được chứa danh sách bảng.
 //    Role nghiệp vụ (dataAccess = false) không có Query/Database.
 //  - Footer: tên user + role; bấm vào mở menu "Info" và "Logout".
 
@@ -54,17 +55,26 @@ export function createSidebar({ user, tables, dataAccess = true }) {
     try { await api.logout(); } finally { window.location.href = "/login"; }
   }
 
+  // Nhóm bảng dữ liệu thu gọn được: 8 tên bảng không lấn át các tính năng chính.
+  const tableGroup = h("details", { class: "nav-group" },
+    h("summary", { class: "nav-title" }, "Dữ liệu ",
+      h("span", { class: "nav-count" }, String(tables.length))),
+    tables.map((table) => link(`/database/${table}`, table, "nav-sub")));
+
+  const admin = user.role === "admin";
   const element = h("aside", { class: "sidebar" },
-    h("div", { class: "sidebar-header" }, "SQLGuard"),
+    h("div", { class: "sidebar-header" },
+      h("span", { class: "brand-mark", "aria-hidden": "true" }, "SG"), "SQLGuard"),
     dataAccess
       ? h("nav", { class: "sidebar-nav" },
+        h("div", { class: "nav-title" }, "Hỏi đáp"),
         link("/query", "Query"),
-        user.role === "admin" ? link("/history", "Query History") : null,
-        user.role === "admin" && user.lab_enabled ? link("/lab", "Attack Lab") : null,
-        user.role === "admin" && user.naive_demo_enabled
-          ? link("/lab/compare", "Naive vs SQLGuard") : null,
-        h("div", { class: "nav-title" }, "Database"),
-        tables.map((table) => link(`/database/${table}`, table, "nav-sub")),
+        admin ? link("/history", "Lịch sử") : null,
+        admin && (user.lab_enabled || user.naive_demo_enabled)
+          ? h("div", { class: "nav-title" }, "Demo bảo mật") : null,
+        admin && user.lab_enabled ? link("/lab", "Attack Lab") : null,
+        admin && user.naive_demo_enabled ? link("/lab/compare", "Naive vs SQLGuard") : null,
+        tables.length ? tableGroup : null,
       )
       : h("nav", { class: "sidebar-nav" },
         h("div", { class: "nav-title" }, "Truy vấn dữ liệu đang tắt")),
@@ -76,6 +86,8 @@ export function createSidebar({ user, tables, dataAccess = true }) {
     for (const [itemRoute, anchor] of links) {
       anchor.classList.toggle("active", itemRoute === route);
     }
+    // Đang xem một bảng thì mở nhóm Dữ liệu để thấy item được chọn.
+    if (route.startsWith("/database/")) tableGroup.open = true;
   }
 
   return { element, setActive };

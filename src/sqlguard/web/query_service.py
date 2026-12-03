@@ -21,7 +21,13 @@ from uuid import uuid4
 
 from sqlguard.agent.controller import AgentController, RunScope
 from sqlguard.agent.models import AgentRequest, ExecutionBudget, RunStatus
-from sqlguard.agent.planning import LLMPlanner, Plan, PlannerConfigError
+from sqlguard.agent.planning import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_OLLAMA_MODEL,
+    LLMPlanner,
+    Plan,
+    PlannerConfigError,
+)
 from sqlguard.agent.postgres_schema import SchemaAdapterError
 from sqlguard.agent.runtime import (
     QUERY_SOURCE_ENV,
@@ -125,20 +131,38 @@ def web_query_mode(env: Mapping[str, str] | None = None) -> str:
     return mode
 
 
+def configured_model_label(env: Mapping[str, str] | None = None) -> str | None:
+    """Tên model hiển thị trên UI, theo đúng planner đang cấu hình (Gemini không hiện qwen)."""
+    env = os.environ if env is None else env
+    planner = (env.get("SQLGUARD_PLANNER") or "demo").strip().casefold()
+    if planner == "ollama":
+        return env.get("SQLGUARD_OLLAMA_MODEL") or DEFAULT_OLLAMA_MODEL
+    if planner == "gemini":
+        return env.get("SQLGUARD_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    return None
+
+
 def query_sample_payload(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     env = os.environ if env is None else env
     if web_query_mode(env) == SYNTHETIC_QUERY_MODE:
         return {
             "mode": SYNTHETIC_QUERY_MODE,
             "planner": (env.get("SQLGUARD_PLANNER") or "demo").casefold(),
-            "model": env.get("SQLGUARD_OLLAMA_MODEL") or "qwen3:8b",
+            "model": configured_model_label(env),
             "questions": [SYNTHETIC_QUESTION],
+            "probe_questions": [],
         }
     return {
         "mode": LEGACY_QUERY_MODE,
         "planner": PLANNER_NAME,
         "model": None,
         "questions": list(SAMPLE_QUESTIONS),
+        # Câu mẫu cố ý sinh lệnh không phải SELECT để minh họa Gate từ chối.
+        "probe_questions": [
+            question
+            for question, sql in SAMPLE_QUESTIONS.items()
+            if not sql.lstrip().upper().startswith("SELECT")
+        ],
     }
 
 
@@ -161,13 +185,16 @@ def business_policy() -> RolePolicy:
 
 def business_sample_payload(role: str, env: Mapping[str, str] | None = None) -> dict[str, Any]:
     env = os.environ if env is None else env
+    questions = BUSINESS_SAMPLE_QUESTIONS.get(role, ())
     return {
         "mode": BUSINESS_QUERY_MODE,
         "role": role,
         "policy": business_policy().version,
         "planner": (env.get("SQLGUARD_PLANNER") or "demo").casefold(),
-        "model": env.get("SQLGUARD_OLLAMA_MODEL") or "qwen3:8b",
-        "questions": list(BUSINESS_SAMPLE_QUESTIONS.get(role, ())),
+        "model": configured_model_label(env),
+        "questions": list(questions),
+        # Câu cuối của mỗi role cố ý chạm giới hạn quyền (partial/refusal).
+        "probe_questions": list(questions[-1:]),
     }
 
 
@@ -402,11 +429,21 @@ async def answer_question(
         "run_id": state.run_id,
         "status": status,
         "reason": reason,
+        "gate": _legacy_gate_payload(gate.last_decision),
         "sql": planner.last_sql,
         "result": tool.last_result.to_dict() if status == "full" else None,
         "events": [_event_payload(event) for event in events.events],
         "duration_ms": (perf_counter() - started) * 1000,
     }
+
+
+def _legacy_gate_payload(decision: SecurityDecision | None) -> dict[str, str]:
+    """Verdict của ReadOnlySQLGate cho UI (cùng dạng với chế độ synthetic/business)."""
+    if decision is None:
+        return {"status": "NOT_RUN", "reason": "Planner không đưa ra câu SQL nào để kiểm tra."}
+    if decision.allowed:
+        return {"status": "ALLOW", "reason": "Câu SELECT chỉ đọc trên các bảng được phép."}
+    return {"status": "BLOCK", "reason": explain_denial(decision)}
 
 
 class _WebRecordingGate:

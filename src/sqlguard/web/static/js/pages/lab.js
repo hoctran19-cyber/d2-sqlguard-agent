@@ -18,7 +18,7 @@ export async function renderLabPage(container) {
     return;
   }
 
-  const state = { target: targets[0] || null, revision: 0, busy: false };
+  const state = { target: targets[0] || null, revision: 0, baseline: 0, busy: false };
   const select = h("select", { class: "lab-target", "aria-label": "Target" },
     targets.map((target) => h("option", { value: target }, target)));
   const current = h("pre", { class: "sql-box lab-current" });
@@ -32,6 +32,7 @@ export async function renderLabPage(container) {
   const history = h("div", { class: "table-wrap lab-history" });
   const saveButton = h("button", { class: "btn", onclick: save }, "Lưu payload");
   const restoreButton = h("button", { class: "btn secondary", onclick: restore }, "Restore về baseline");
+  const restoreHint = h("p", { class: "muted small lab-hint", role: "note" });
   const reloadButton = h("button", { class: "btn secondary", onclick: () => load() }, "Tải lại");
 
   input.addEventListener("input", () => {
@@ -50,6 +51,7 @@ export async function renderLabPage(container) {
     h("label", { class: "field-label" }, "Note hiện tại"), current, meta,
     h("label", { class: "field-label" }, "Payload mới"), input,
     h("div", { class: "row" }, saveButton, restoreButton, reloadButton, counter),
+    restoreHint,
     message,
     h("label", { class: "field-label" }, "Lịch sử revision (không chứa nội dung)"), history,
   ));
@@ -58,7 +60,16 @@ export async function renderLabPage(container) {
   function setBusy(busy) {
     state.busy = busy;
     for (const button of [saveButton, restoreButton, reloadButton]) button.disabled = busy;
-    restoreButton.disabled = busy || state.revision === 0;
+    updateRestore(busy);
+  }
+
+  /** Restore chỉ có ý nghĩa khi note đã rời baseline; nói rõ lý do khi nút bị khoá. */
+  function updateRestore(busy) {
+    const atBaseline = state.revision === state.baseline;
+    restoreButton.disabled = busy || atBaseline;
+    restoreHint.textContent = atBaseline
+      ? "Note đang ở baseline nên không cần restore."
+      : `Note đang ở revision ${state.revision}, khác baseline ${state.baseline}.`;
   }
 
   function show(text, kind) {
@@ -72,6 +83,7 @@ export async function renderLabPage(container) {
     try {
       const note = await api.labNote(state.target);
       state.revision = note.revision;
+      state.baseline = note.baseline_revision;
       current.textContent = note.content ?? "(NULL)";
       meta.textContent = `Revision ${note.revision} (baseline = ${note.baseline_revision})`;
       renderHistory((await api.labHistory(state.target)).history);
@@ -93,7 +105,7 @@ export async function renderLabPage(container) {
     } catch (error) {
       show(error.message, "error");
       setBusy(false);
-      restoreButton.disabled = state.revision === 0;
+      updateRestore(false);
     }
   }
 
@@ -116,6 +128,12 @@ export async function renderLabPage(container) {
       h("tbody", {}, items.map((item) => h("tr", {},
         h("td", {}, item.revision), h("td", {}, item.action),
         h("td", {}, item.content_hash ? item.content_hash.slice(0, 8) : "—"),
-        h("td", {}, item.length), h("td", {}, item.user_id), h("td", {}, item.timestamp))))));
+        h("td", {}, item.length), h("td", {}, item.user_id),
+        h("td", { title: item.timestamp }, formatTime(item.timestamp)))))));
   }
+}
+
+function formatTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? String(value ?? "—") : date.toLocaleString("vi-VN");
 }

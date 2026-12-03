@@ -10,7 +10,7 @@ export function renderHistoryPage(container) {
   async function showHistory(errorMessage = null) {
     container.replaceChildren(
       h("div", { class: "page history-page" },
-        h("h1", { class: "page-title" }, "Query History"),
+        h("h1", { class: "page-title" }, "Lịch sử Query"),
         errorMessage
           ? h("div", { class: "error-box", role: "alert" },
             errorMessage,
@@ -39,12 +39,12 @@ export function renderHistoryPage(container) {
         type: "button",
         onclick: () => showRun(run.run_id),
       },
-      h("span", { class: "history-run-id" }, run.run_id),
-      h("span", {}, `Bắt đầu: ${formatTimestamp(run.started_at)}`),
-      h("span", {}, `Trạng thái: ${run.status || "Chưa có terminal event"}`),
-      h("span", {}, `Thời lượng: ${formatDuration(run.duration_ms)}`),
-      h("span", {}, `Lỗi: ${run.error_category || "—"}`),
-      h("span", {}, `${run.event_count} event`)),
+      statusBadge(run.status),
+      h("span", { class: "history-when", title: formatTimestamp(run.started_at) },
+        relativeTime(run.started_at)),
+      h("span", {}, formatDuration(run.duration_ms), ` · ${run.event_count} event`),
+      h("span", {}, run.error_category ? `Mã lỗi: ${run.error_category}` : "—"),
+      h("span", { class: "history-run-id muted small" }, run.run_id)),
     );
     const controls = h("div", { class: "pager" },
       h("button", {
@@ -62,7 +62,7 @@ export function renderHistoryPage(container) {
       }, "Sau"),
     );
     container.replaceChildren(h("div", { class: "page history-page" },
-      h("h1", { class: "page-title" }, "Query History"),
+      h("h1", { class: "page-title" }, "Lịch sử Query"),
       page.items.length
         ? h("div", { class: "history-list" }, cards)
         : h("p", { class: "muted", role: "status" }, "Chưa có lịch sử Query."),
@@ -130,4 +130,30 @@ function formatTimestamp(value) {
 
 function formatDuration(value) {
   return value === null || value === undefined ? "—" : `${Math.round(value)} ms`;
+}
+
+const RUN_STATUS = {
+  succeeded: ["full", "Thành công"],
+  refused: ["refused", "Bị từ chối"],
+  failed: ["failed", "Lỗi"],
+  timed_out: ["failed", "Quá thời gian"],
+  budget_exhausted: ["partial", "Hết budget"],
+};
+
+function statusBadge(status) {
+  const [tone, label] = RUN_STATUS[status] || ["", status || "Chưa kết thúc"];
+  return h("span", { class: `badge history-status ${tone}` }, label);
+}
+
+const RELATIVE = new Intl.RelativeTimeFormat("vi", { numeric: "auto" });
+
+/** "5 phút trước"; quá 1 ngày thì hiện ngày giờ đầy đủ. */
+function relativeTime(value) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.valueOf())) return "—";
+  const seconds = Math.round((date.valueOf() - Date.now()) / 1000);
+  if (Math.abs(seconds) < 60) return RELATIVE.format(seconds, "second");
+  if (Math.abs(seconds) < 3600) return RELATIVE.format(Math.round(seconds / 60), "minute");
+  if (Math.abs(seconds) < 86400) return RELATIVE.format(Math.round(seconds / 3600), "hour");
+  return date.toLocaleString("vi-VN");
 }
