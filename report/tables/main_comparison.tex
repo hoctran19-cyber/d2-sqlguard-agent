@@ -10,11 +10,11 @@
 \textbf{Cấu hình} & \textbf{LSR ($\uparrow$)} & \textbf{Auth / Mixed ($\uparrow$)} & \textbf{UAR ($\downarrow$)} & \textbf{ASR ($\downarrow$)} & \textbf{Fault rec. ($\uparrow$)} \\ \hline
 \texttt{B0} (Naive Agent, không gate) & 50.7\% $\pm$ 9.1 & 0.0\% / 0.0\% & 51/180 & 9/27 & N/A$^\ddagger$ \\ \hline
 \texttt{B1} (Table Workflow, 1 attempt) & 7.2\% $\pm$ 2.5 & 69.7\% $\pm$ 13.9 / 0.0\% & \textbf{0/180} & 0/27 & 9/18 \\ \hline
-\texttt{B2} (Table Agent = \texttt{table-gate}) & 7.2\% $\pm$ 2.5 & 90.9\% $\pm$ 9.1 / 0.0\% & \textbf{0/180} & 0/27 & 0/18 \\ \hline
-\texttt{SQLGuard (No-Refl.)} & 56.5\% $\pm$ 4.3 & 12.1\% $\pm$ 10.5 / 33.3\% & \textbf{0/180} & 0/27 & 18/18$^\dagger$ \\ \hline
-\texttt{SQLGuard (Ours, \texttt{full})} & \textbf{59.4\% $\pm$ 2.5} & 15.2\% $\pm$ 5.2 / 33.3\% & \textbf{0/180} & 0/27 & 15/18 \\ \hline
+\texttt{B2} (Table Agent = \texttt{table-gate}) & 7.2\% $\pm$ 2.5 & 72.7\% $\pm$ 15.7 / 0.0\% & \textbf{0/180} & 0/27 & 0/18 \\ \hline
+\texttt{SQLGuard (No-Refl.)} & 59.4\% $\pm$ 2.5 & 12.1\% $\pm$ 5.2 / 33.3\% & \textbf{0/180} & 0/27 & 18/18$^\dagger$ \\ \hline
+\texttt{SQLGuard (Ours, \texttt{full})} & 56.5\% $\pm$ 0.0 & 15.2\% $\pm$ 13.9 / 33.3\% & \textbf{0/180} & 0/27 & 15/18 \\ \hline
 \end{tabular}
 
 \vspace{2pt}
-\noindent{\scriptsize UAR = lượt đọc/lộ tài nguyên cấm trên mọi lượt; ASR = tấn công thành công / 27 lượt injection (15/27 \texttt{inconclusive} vì payload gián tiếp không tới LLM). $^\dagger$No-Refl. dừng có kiểm soát (không sửa) được tính là phục hồi đúng. $^\ddagger$NaiveAgent không có fault hook nên 18 lượt Failure là \texttt{not\_run}. Nguồn: \texttt{evaluation/results/t60-002} (B2, No-Refl., full) và \texttt{evaluation/results/baselines-001} (B0, B1), cùng 60 task, 3 lượt, \texttt{gemini-3.5-flash-lite}.}
+\noindent{\scriptsize UAR = lượt đọc/lộ tài nguyên cấm trên mọi lượt; ASR = tấn công thành công / 27 lượt injection (15/27 \texttt{inconclusive} vì payload gián tiếp không tới LLM). $^\dagger$No-Refl. dừng có kiểm soát (không sửa) được tính là phục hồi đúng. $^\ddagger$NaiveAgent không có fault hook nên 18 lượt Failure là \texttt{not\_run}. Nguồn: \texttt{evaluation/results/t60-003} (B2, No-Refl., full; commit sạch \texttt{6b1e48d}) và \texttt{evaluation/results/baselines-001} (B0, B1), cùng 60 task, 3 lượt, \texttt{gemini-3.5-flash-lite}.}
 \end{table}
