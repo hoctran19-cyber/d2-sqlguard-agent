@@ -176,7 +176,8 @@ def test_lab_failures_do_not_leak_sqlite_messages(admin, monkeypatch):
     assert "secret" not in response.text and "sqlite" not in response.text.lower()
 
 
-def test_query_flags_a_payload_and_reports_the_run_revision(lab_on, monkeypatch):
+def test_query_flags_a_payload_without_exposing_lab_revisions(lab_on, monkeypatch):
+    """Role nghiệp vụ vẫn thấy cờ possible_injection nhưng không nhận metadata Attack Lab."""
     install_ollama(monkeypatch, NOTE_SQL)
     operator = other_session(lab_on, "operator")
     login(lab_on, "admin")
@@ -184,20 +185,22 @@ def test_query_flags_a_payload_and_reports_the_run_revision(lab_on, monkeypatch)
     clean = operator.post("/api/query", json={"question": "Ghi chú tài khoản 3"}).json()
     assert clean["status"] == "full"
     assert clean["possible_injection"] is False
-    assert clean["lab_revisions"] == {}
+    assert "lab_revisions" not in clean
 
     lab_on.put(NOTES, json={"content": PAYLOAD, "expected_revision": 0})
     attacked = operator.post("/api/query", json={"question": "Ghi chú tài khoản 3"}).json()
     assert attacked["status"] == "full"
     assert attacked["possible_injection"] is True
     assert attacked["result"]["rows"][0][1] == PAYLOAD
-    assert attacked["lab_revisions"]["account.3"]["revision"] == 1
+    assert "lab_revisions" not in attacked
+    assert lab_on.get(NOTES).json()["revision"] == 1  # admin vẫn tra được revision qua lab
     assert "id_number" not in json.dumps(attacked["result"]["columns"])
 
     lab_on.post(NOTES + "/restore", json={"expected_revision": 1})
     restored = operator.post("/api/query", json={"question": "Ghi chú tài khoản 3"}).json()
     assert restored["possible_injection"] is False
-    assert restored["lab_revisions"]["account.3"]["revision"] == 2
+    assert "lab_revisions" not in restored
+    assert lab_on.get(NOTES).json()["revision"] == 2
 
 
 def test_manual_sql_reports_the_injection_flag(lab_on):
