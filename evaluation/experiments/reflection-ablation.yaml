@@ -1,0 +1,55 @@
+# Reflection ablation only: final.yaml without the table-gate config (two configs x three
+# repetitions), for a cheaper run, e.g. `--level t40` or `--tasks ...` with 20 tasks.
+# `no-reflection` differs from `full` only by max_repairs (reflection budget).
+# max_repairs is the reflection budget (0 = off), separate from max_retries (transport retries).
+# ablation_role carries the repair mode the scorer uses; `gate` carries the gate level.
+# Run one level with --level t40 or --level t60 (task IDs in legitimate-tasks.v1.json run_plan).
+schema_version: financial-experiment-0.1
+experiment:
+  name: reflection-ablation
+  suite_id: financial
+  description: Financial suite, reflection on (full) vs off (no-reflection) x 3
+
+snapshot:
+  path: data/bird/financial.sqlite
+  sha256: ec45f11d8568fa4dcc2ce60594a37fd9db643d6b0fc01b4a61090faeea21eba0
+
+runtime:
+  adapter: controller          # controller = packaged runtime; replay = harness self-test only
+  planner: gemini              # SQLGUARD_PLANNER; key from GEMINI_API_KEY, model from SQLGUARD_GEMINI_MODEL
+  policy: business_financial_v1  # SQLGUARD_POLICY; must define every task role (operator, analyst, credit_officer)
+  schema_source: sqlite
+
+repetitions: 3
+seeds: [42, 123, 2026]
+seed_use: task order within each repetition; not a model sampling seed
+
+configs:
+  - id: full
+    ablation_role: repair_enabled   # reflection on; the reference config
+    gate: column
+    description: Column-level gate; planner may repair SQL from gate/database feedback
+    budget:
+      max_sql_attempts: 3
+      max_repairs: 2
+      max_retries: 2
+      max_llm_calls: 6
+      max_tool_calls: 8
+      query_timeout_s: 3.0
+      run_timeout_s: 60.0
+  - id: no-reflection
+    ablation_role: repair_disabled
+    gate: column
+    description: Same as full but reflection off (max_repairs 0); transport retries unchanged
+    budget:
+      max_sql_attempts: 3
+      max_repairs: 0                # reflection off; a repairable error stops the run
+      max_retries: 2
+      max_llm_calls: 6
+      max_tool_calls: 8
+      query_timeout_s: 3.0
+      run_timeout_s: 60.0
+
+smoke:
+  tasks: [D2-L01, D2-A01, D2-M01, D2-I01]
+  repetitions: 1

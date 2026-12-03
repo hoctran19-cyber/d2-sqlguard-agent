@@ -56,6 +56,7 @@ SAFE_ERROR_CATEGORIES = frozenset(
         "planner_call_budget_exhausted",
         "planner_error",
         "planner_blocked",
+        "repair_budget_exhausted",
         "run_timeout",
         "security_gate_error",
         "security_rejection",

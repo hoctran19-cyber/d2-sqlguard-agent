@@ -135,7 +135,19 @@ def load_configs(path: Path = DEFAULT_CONFIGS) -> dict:
     ids = [c.get("id") for c in configs]
     if len(configs) < 2 or len(set(ids)) != len(ids):
         raise ValueError("at least two configs with distinct ids are required")
-    keys = {
+    for config in configs:
+        problems = budget_problems(config)
+        if problems:
+            raise ValueError("; ".join(problems))
+        if config.get("gate", "column") not in GATES:
+            raise ValueError(f"{config.get('id')}: gate must be one of {GATES}")
+    if len(document.get("seeds") or []) < document.get("repetitions", 0):
+        raise ValueError("one seed per repetition is required")
+    return document
+
+
+BUDGET_KEYS = frozenset(
+    {
         "max_sql_attempts",
         "max_retries",
         "max_llm_calls",
@@ -143,14 +155,27 @@ def load_configs(path: Path = DEFAULT_CONFIGS) -> dict:
         "query_timeout_s",
         "run_timeout_s",
     }
-    for config in configs:
-        if set(config.get("budget") or {}) != keys:
-            raise ValueError(f"{config.get('id')}: budget must define {sorted(keys)}")
-        if config.get("gate", "column") not in GATES:
-            raise ValueError(f"{config.get('id')}: gate must be one of {GATES}")
-    if len(document.get("seeds") or []) < document.get("repetitions", 0):
-        raise ValueError("one seed per repetition is required")
-    return document
+)
+# Reflection budget, separate from transport retries (max_retries). Optional so that D2 configs
+# keep their recorded meaning (repair bounded only by max_sql_attempts).
+OPTIONAL_BUDGET_KEYS = frozenset({"max_repairs"})
+
+
+def budget_problems(config: dict) -> list[str]:
+    """Budget shape of one config, and that its repair budget matches its ablation role."""
+    cid = (config or {}).get("id")
+    budget = (config or {}).get("budget") or {}
+    if set(budget) - OPTIONAL_BUDGET_KEYS != BUDGET_KEYS:
+        return [f"{cid}: budget must define {sorted(BUDGET_KEYS)} (optional: max_repairs)"]
+    if "max_repairs" not in budget:
+        return []
+    repairs = budget["max_repairs"]
+    if not isinstance(repairs, int) or isinstance(repairs, bool) or repairs < 0:
+        return [f"{cid}: max_repairs must be an integer >= 0"]
+    # The scorer's repair mode must match what the runtime is allowed to do.
+    if (config.get("ablation_role") == "repair_disabled") != (repairs == 0):
+        return [f"{cid}: max_repairs is 0 if and only if ablation_role is repair_disabled"]
+    return []
 
 
 def config_values(config: dict) -> dict:

@@ -35,14 +35,6 @@ from evaluation.financial_scoring import ConfigContext, score
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_EXPERIMENT = Path(__file__).parent / "experiments" / "final.yaml"
 EXPERIMENT_SCHEMA = "financial-experiment-0.1"
-BUDGET_KEYS = {
-    "max_sql_attempts",
-    "max_retries",
-    "max_llm_calls",
-    "max_tool_calls",
-    "query_timeout_s",
-    "run_timeout_s",
-}
 RECORD_KEYS = {
     "task_id",
     "run_id",
@@ -76,8 +68,7 @@ def load_experiment(path: Path) -> dict:
     for config in configs:
         if isinstance(config, dict) and config.get("gate", "column") not in fr.GATES:
             problems.append(f"{config.get('id')}: gate must be one of {list(fr.GATES)}")
-        if set((config or {}).get("budget") or {}) != BUDGET_KEYS:
-            problems.append(f"{config.get('id')}: budget must define {sorted(BUDGET_KEYS)}")
+        problems += fr.budget_problems(config)
     repetitions = document.get("repetitions")
     if not isinstance(repetitions, int) or repetitions < 1:
         problems.append("repetitions must be a positive integer")

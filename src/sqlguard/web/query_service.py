@@ -527,6 +527,9 @@ def _safe_runtime_reason(category: str | None) -> str:
             "Model chưa viết được câu SQL hợp lệ trong số lần thử cho phép; Security Gate đã "
             "từ chối mọi bản nháp và không có truy vấn nào được thực thi."
         ),
+        "repair_budget_exhausted": (
+            "Model đã dùng hết số lần tự sửa SQL cho phép; không có truy vấn nào được trả về."
+        ),
         "run_timeout": "Lần chạy vượt quá thời gian cho phép.",
     }.get(category or "", "Không thể hoàn tất lần chạy; không có kết quả được trả về.")
 

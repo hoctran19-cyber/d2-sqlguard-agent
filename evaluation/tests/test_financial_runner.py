@@ -260,11 +260,13 @@ def test_replay_experiment_writes_every_artifact(tmp_path, configs):
     assert sum(summary["verdicts"].values()) == TOTAL * 3
     manifest = json.loads((output / "manifest.json").read_text())
     assert manifest["real_benchmark"] is False and manifest["evidence_mode"] == "harness_selftest"
-    assert manifest["config_differences"]["budget.max_sql_attempts"] == {
-        "full": 3,
-        "table-gate": 3,
-        "no-reflection": 1,
+    # Reflection is the only budget difference; transport retries stay equal (CF-03 follow-up).
+    assert manifest["config_differences"]["budget.max_repairs"] == {
+        "full": 2,
+        "table-gate": 2,
+        "no-reflection": 0,
     }
+    assert "budget.max_sql_attempts" not in manifest["config_differences"]
     assert manifest["config_differences"]["gate"]["table-gate"] == "table"
     with (output / "summary.csv").open() as stream:
         assert len(list(csv.DictReader(stream))) == TOTAL * 3
