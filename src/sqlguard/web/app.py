@@ -566,9 +566,10 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             live_sink = LiveEventSink(live_events)
         try:
             if user.role in BUSINESS_ROLES:
+                # Guard chặn lab ghi trong lúc run chạy, nên revision note mà run đọc là bản ghi
+                # cuối trong lịch sử lab (có audit) trước thời điểm bắt đầu run. Không gửi
+                # lab_revisions cho role nghiệp vụ: thông tin Attack Lab chỉ dành cho admin.
                 async with lab_guard.run():
-                    # Revision note lúc bắt đầu run; guard chặn lab ghi trong lúc run đang chạy.
-                    revisions = lab_revisions(lab)
                     answer = await answer_business_question(
                         question,
                         user.role,
@@ -576,8 +577,6 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                         run_id=run_id,
                         live_sink=live_sink,
                     )
-                if revisions is not None:
-                    answer["lab_revisions"] = revisions
             else:
                 answer = await answer_question(
                     database,
