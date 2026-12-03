@@ -19,6 +19,7 @@ from sqlguard.mcp.tools import ToolCallResult, ToolError, ToolRegistry
 from sqlguard.memory.store import MemoryStore
 from sqlguard.observability.events import EventSink, LiveEvent, safe_error_category
 from sqlguard.observability.trace import sql_artifact
+from sqlguard.observability.usage import TokenUsage, add_usage
 from sqlguard.security.gate import SecurityDecision, SecurityGate
 from sqlguard.security.prompting import render_denial
 from sqlguard.security.service import SecurityToolError
@@ -165,6 +166,12 @@ def _sanitize_trace_data(data: dict[str, Any]) -> dict[str, Any]:
     for key, value in data.items():
         if key in {"counters", "budget", "request_parameters"} and isinstance(value, dict):
             safe[key] = dict(value)
+        elif key == "token_usage" and isinstance(value, dict):
+            safe[key] = {
+                name: count
+                for name, count in value.items()
+                if isinstance(name, str) and type(count) is int
+            }
         elif key in {"model", "provider"} and isinstance(value, str):
             safe[key] = value[:128]
         elif key in {"question", "entries", "result_preview", "value"}:
@@ -970,12 +977,15 @@ class AgentController:
             category = (
                 "planner_blocked" if isinstance(error, PlannerBlockedError) else "planner_error"
             )
+            # Provider đã trả lời rồi mới hỏng (bị chặn, JSON sai) thì lời gọi vẫn tốn token.
+            usage_data = self._record_usage(state, getattr(error, "usage", None))
             self._emit(
                 state,
                 "llm_call_completed",
                 status="failed",
                 error_category=category,
                 duration_ms=(perf_counter() - planner_started) * 1000,
+                data=usage_data,
             )
             self._emit(
                 state,
@@ -1014,6 +1024,7 @@ class AgentController:
             "llm_call_completed",
             status="completed",
             duration_ms=(perf_counter() - planner_started) * 1000,
+            data=self._record_usage(state, getattr(plan, "usage", None)),
         )
         self._emit(
             state,
@@ -1023,6 +1034,18 @@ class AgentController:
             data=plan_data,
         )
         return sql
+
+    @staticmethod
+    def _record_usage(state: AgentState, usage: Any) -> dict[str, Any]:
+        """Cộng token của một lời gọi planner vào state; trả về data cho event (rỗng nếu không có).
+
+        Chỉ nhận ``TokenUsage`` thật: planner tự viết trả kiểu khác thì coi như không báo token.
+        """
+        if not isinstance(usage, TokenUsage):
+            return {}
+        state.token_usage = add_usage(state.token_usage, usage)
+        state.usage_reported_calls += 1
+        return {"token_usage": usage.to_payload()}
 
     async def _try_repair(
         self,

@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import uuid4
 
+from sqlguard.observability.usage import TokenUsage
+
 
 class RunStatus(StrEnum):
     RUNNING = "running"
@@ -62,6 +64,10 @@ class AgentState:
     sql_attempt_count: int = 0
     active_sql_attempt_id: str | None = None
     related_sql_attempt_id: str | None = None
+    # Tổng token mọi lời gọi planner trong run; None khi chưa lời gọi nào báo token.
+    token_usage: TokenUsage | None = None
+    # Số lời gọi planner có báo token: < llm_call_count nghĩa là tổng token bị thiếu một phần.
+    usage_reported_calls: int = 0
 
     def __post_init__(self) -> None:
         if self.request.run_id is not None:
