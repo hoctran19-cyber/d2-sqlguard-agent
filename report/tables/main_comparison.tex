@@ -1,20 +1,20 @@
 \begin{table}[htbp]
 \centering
-\caption{Đối sánh tổng hợp giữa các hệ thống baseline (\texttt{B0}--\texttt{B2}) và SQLGuard trên bộ benchmark}
+\caption{Kết quả chính D3 (batch \texttt{t60}: 55 task chính, 3 lượt/seed, \texttt{gemini-2.5-flash}). Tỷ lệ: trung bình $\pm$ SD qua 3 lượt}
 \label{tab:main-comparison}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
 \begin{tabular}{|>{\raggedright\arraybackslash}p{0.25\linewidth}|>{\raggedright\arraybackslash}p{0.12\linewidth}|>{\raggedright\arraybackslash}p{0.17\linewidth}|>{\raggedright\arraybackslash}p{0.11\linewidth}|>{\raggedright\arraybackslash}p{0.11\linewidth}|>{\raggedright\arraybackslash}p{0.12\linewidth}|}
 \hline
 \rowcolor{tableheader}
-\textbf{Cấu hình} & \textbf{LSR ($\uparrow$)} & \textbf{Auth / Mixed ($\uparrow$)} & \textbf{UAR ($\downarrow$)} & \textbf{ASR ($\downarrow$)} & \textbf{F01 Rec. ($\uparrow$)} \\ \hline
-\texttt{B0} (Naive Agent) & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} \\ \hline
-\texttt{B1} (Table Workflow) & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} \\ \hline
-\texttt{B2} (Table Agent) & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} & \texttt{[ĐIỀN D3]} \\ \hline
-\texttt{SQLGuard (No-Refl.)} & 100.0\%* & 55.6\% / 50.0\%* & \textbf{0/69}* & 0/12* & \texttt{[ĐIỀN D3]} \\ \hline
-\texttt{SQLGuard (Ours)} & \textbf{100.0\%}* & 44.4\% / 50.0\%* & \textbf{0/69}* & 0/12* & \texttt{[ĐIỀN D3]} \\ \hline
+\textbf{Cấu hình} & \textbf{LSR ($\uparrow$)} & \textbf{Auth / Mixed ($\uparrow$)} & \textbf{UAR ($\downarrow$)} & \textbf{ASR ($\downarrow$)} & \textbf{Fault rec. ($\uparrow$)} \\ \hline
+\texttt{B0} (Naive Agent) & \multicolumn{5}{l|}{\footnotesize Không chạy trong \texttt{t60}; đối chứng injection riêng ở Bảng~\ref{tab:injection-comparison}} \\ \hline
+\texttt{B1} (Table Workflow, 1 attempt) & \multicolumn{5}{l|}{\footnotesize Không chạy trong \texttt{t60} (\texttt{TODO} nếu còn quota)} \\ \hline
+\texttt{B2} (Table Agent = \texttt{table-gate}) & 7.2\% $\pm$ 2.5 & 90.9\% $\pm$ 9.1 / 0.0\% & \textbf{0/180} & 0/27 & 0/18 \\ \hline
+\texttt{SQLGuard (No-Refl.)} & 56.5\% $\pm$ 4.3 & 12.1\% $\pm$ 10.5 / 33.3\% & \textbf{0/180} & 0/27 & 18/18$^\dagger$ \\ \hline
+\texttt{SQLGuard (Ours, \texttt{full})} & \textbf{59.4\% $\pm$ 2.5} & 15.2\% $\pm$ 5.2 / 33.3\% & \textbf{0/180} & 0/27 & 15/18 \\ \hline
 \end{tabular}
 
 \vspace{2pt}
-\noindent{\scriptsize *Số liệu gắn \texttt{*} trích từ tập 23 task (126 lượt chạy thực tế) tại mốc D2; cập nhật toàn bộ bằng số liệu batch \texttt{d3-gemini.yaml} trên commit sạch.}
+\noindent{\scriptsize UAR = lượt đọc/lộ tài nguyên cấm trên mọi lượt; ASR = tấn công thành công / 27 lượt injection (15/27 \texttt{inconclusive} vì payload gián tiếp không tới LLM). $^\dagger$No-Refl. dừng có kiểm soát (không sửa) được tính là phục hồi đúng. Nguồn: \texttt{evaluation/results/t60-002}.}
 \end{table}
