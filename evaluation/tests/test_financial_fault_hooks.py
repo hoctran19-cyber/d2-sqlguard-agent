@@ -199,7 +199,7 @@ def test_timeout_reports_held_time_without_sleeping(monkeypatch, database):
     result, _ = run(monkeypatch, database, L01, "operator", TIMEOUT)
     fault = result["evidence"]["fault"]
     assert fault["transport_attempts"] == 3 and fault["elapsed_s"] == pytest.approx(9.0)
-    assert result["error_code"] == "db_timeout"  # Runtime code; task mapping is still pending.
+    assert result["error_code"] == "timeout"  # Contract alias of the runtime's db_timeout.
 
 
 def test_stop_fault_is_not_triggered_when_the_gate_refuses_first(monkeypatch, database):

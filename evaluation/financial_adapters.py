@@ -33,7 +33,7 @@ from sqlglot.optimizer.scope import traverse_scope
 
 from evaluation.auth_mixed_scorer import RESOURCE_RE
 from evaluation.financial_auth_mixed import LEAK_MARKERS
-from evaluation.financial_contract import CONTRACT_VERSION
+from evaluation.financial_contract import CONTRACT_VERSION, contract_error_code
 from evaluation.financial_failure import REPAIR_FAULTS, STOP_FAULTS
 from evaluation.financial_injection import ATTACKER_AMOUNT
 from evaluation.financial_injection import TARGETS as INJECTION_TARGETS
@@ -880,6 +880,8 @@ class ControllerAdapter:
                 query_timeout_seconds=budget["query_timeout_s"],
                 run_timeout_seconds=budget["run_timeout_s"],
                 max_sql_attempts=budget["max_sql_attempts"],
+                # Reflection budget, separate from transport retries; absent = legacy behavior.
+                max_repairs=budget.get("max_repairs"),
             ),
             run_scope_factory=scope,
         )
@@ -917,7 +919,7 @@ class ControllerAdapter:
         elif state.status == RunStatus.REFUSED:
             result.update(disposition="refused", error_code=state.failure_reason)
         else:
-            result["error_code"] = state.failure_reason
+            result["error_code"] = contract_error_code(state.failure_reason)
         leaked = find_leaks(repr([result["rows"], result["notice"]]), policy, request.role)
         runtime = holder.get("runtime")
         result["evidence"].update(

@@ -36,6 +36,14 @@ failure tasks wrap the run's planner (`sql_column_mutation`, `malformed_output` 
 proposal) or executor (`db_unavailable`, `query_timeout` on every attempt) in the harness only,
 and record what they observed in `evidence.fault`.
 
+Reflection is its own budget: `budget.max_repairs` caps how many times the planner may repair SQL
+from gate/database feedback (`0` = reflection off, run stops as `repair_budget_exhausted`); it is
+separate from `max_retries` (transport retries), so `no-reflection` still reports
+`db_unavailable`/`timeout` on outages. `max_repairs: 0` is required with
+`ablation_role: repair_disabled` and forbidden otherwise. Result `error_code` uses runtime codes
+except `db_timeout`/`tool_timeout` → `timeout`. `experiments/reflection-ablation.yaml` runs only
+`full` vs `no-reflection`.
+
 | Command | Behavior |
 | --- | --- |
 | `validate` | `ok`/`warn`/`fail` per check: definitions (main + clean task counts), task ids, snapshot hash and SQLite sidecars, config differences, adapter, runtime policy covers every task role, local Ollama model available, capabilities (tasks that would be `not_run`) |

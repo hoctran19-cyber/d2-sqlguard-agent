@@ -1111,6 +1111,11 @@ class AgentController:
             raise _BudgetExceeded("sql_attempt_budget_exhausted")
         if state.tool_call_count >= self._budget.max_tool_calls:
             raise _BudgetExceeded("tool_call_budget_exhausted")
+        # Ngân sách reflection riêng: hết (hoặc =0, tắt reflection) thì dừng có kiểm soát bằng
+        # BUDGET_EXHAUSTED, không coi một lỗi sửa được (cột sai, parse) là từ chối bảo mật.
+        if self._budget.max_repairs is not None and state.repair_count >= self._budget.max_repairs:
+            raise _BudgetExceeded("repair_budget_exhausted")
+        state.repair_count += 1
         state.current_step = "repair"
         # Event repair chỉ mang metadata (trạng thái, nhóm lỗi), không chứa SQL hay câu hỏi.
         repair_started = perf_counter()
@@ -1171,12 +1176,14 @@ class AgentController:
                         "planner_calls": state.llm_call_count,
                         "sql_attempts": state.sql_attempt_count,
                         "tool_calls": state.tool_call_count,
+                        "repairs": state.repair_count,
                     },
                     "budget": {
                         "planner_calls": self._budget.max_llm_calls,
                         "sql_attempts": self._budget.max_sql_attempts,
                         "tool_calls": self._budget.max_tool_calls,
                         "retries": self._budget.max_retries,
+                        "repairs": self._budget.max_repairs,
                     },
                 }
             )

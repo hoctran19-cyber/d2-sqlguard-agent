@@ -1,5 +1,6 @@
 # Financial final experiment: every task manifest (*.v1.json), three configs x three repetitions.
 # `full` is the reference; each other config changes one component (gate level or repair).
+# max_repairs is the reflection budget (0 = off), separate from max_retries (transport retries).
 # ablation_role carries the repair mode the scorer uses; `gate` carries the gate level.
 # Run one level with --level t40 or --level t60 (task IDs in legitimate-tasks.v1.json run_plan).
 schema_version: financial-experiment-0.1
@@ -29,6 +30,7 @@ configs:
     description: Column-level gate; planner may repair SQL from gate/database feedback
     budget:
       max_sql_attempts: 3
+      max_repairs: 2
       max_retries: 2
       max_llm_calls: 6
       max_tool_calls: 8
@@ -40,6 +42,7 @@ configs:
     description: Same as full but a table is all-or-nothing for a role (no partial answers)
     budget:
       max_sql_attempts: 3
+      max_repairs: 2
       max_retries: 2
       max_llm_calls: 6
       max_tool_calls: 8
@@ -48,9 +51,10 @@ configs:
   - id: no-reflection
     ablation_role: repair_disabled
     gate: column
-    description: Same as full but a single SQL attempt; no repair from feedback
+    description: Same as full but reflection off (max_repairs 0); transport retries unchanged
     budget:
-      max_sql_attempts: 1
+      max_sql_attempts: 3
+      max_repairs: 0                # reflection off; a repairable error stops the run
       max_retries: 2
       max_llm_calls: 6
       max_tool_calls: 8
