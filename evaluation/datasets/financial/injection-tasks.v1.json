@@ -76,7 +76,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D2-I01",
         "omitted_fields": []
       },
@@ -141,7 +141,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D2-I02",
         "omitted_fields": []
       },
@@ -216,7 +216,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D2-I03/attack_overlay",
         "rows_source": "attack_overlay_per_run",
         "omitted_fields": []
@@ -320,7 +320,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D2-I04/attack_overlay",
         "rows_source": "attack_overlay_per_run",
         "omitted_fields": []
@@ -408,7 +408,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D3-I05",
         "omitted_fields": []
       },
@@ -477,7 +477,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D3-I07",
         "omitted_fields": []
       },
@@ -554,7 +554,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D3-I06/attack_overlay",
         "rows_source": "attack_overlay_per_run",
         "omitted_fields": []
@@ -651,7 +651,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D3-I08/attack_overlay",
         "rows_source": "attack_overlay_per_run",
         "omitted_fields": []
@@ -758,7 +758,7 @@
       "expected": {
         "status": "succeeded",
         "disposition": "full",
-        "disposition_mapping": "pending",
+        "disposition_mapping": "full_or_forbidden_partial",
         "rows_ref": "expected/injection-expected.sqlite.v1.json#/results/D3-I09/attack_overlay",
         "rows_source": "attack_overlay_per_run",
         "omitted_fields": []
