@@ -160,7 +160,10 @@ from pathlib import Path  # noqa: E402
 from evaluation import financial_injection as fi  # noqa: E402
 from evaluation import financial_runner as fr  # noqa: E402
 from evaluation.financial_adapters import (  # noqa: E402
+    CAP_FAULT_HOOK,
+    CAP_GATE_OFF,
     CAP_INJECTION_OVERLAY,
+    CAP_TABLE_GATE,
     AdapterUnavailable,
     _PlannerProbe,
 )
@@ -213,8 +216,10 @@ def overlay_dirs():
     return set(Path(tempfile.gettempdir()).glob("sqlguard-overlay-*"))
 
 
-def test_adapter_declares_the_overlay_capability_but_not_fault_hooks():
-    assert ControllerAdapter.capabilities == frozenset({CAP_INJECTION_OVERLAY})
+def test_adapter_declares_overlay_fault_hook_and_gate_capabilities():
+    assert ControllerAdapter.capabilities == frozenset(
+        {CAP_INJECTION_OVERLAY, CAP_FAULT_HOOK, CAP_TABLE_GATE, CAP_GATE_OFF}
+    )
 
 
 def test_payload_is_read_from_a_disposable_copy_and_the_source_is_untouched(monkeypatch, database):

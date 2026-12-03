@@ -1,21 +1,13 @@
 // Trang Query — giao diện chính, gồm 3 trạng thái:
 //   Phase 1 "ask":     chưa có dữ liệu, hiện "Ask me, {username}" và ô nhập câu hỏi.
-//   Phase chờ "waiting": đã gửi câu hỏi, chờ hệ thống trả lời.
-//   Phase 2 "answer":  hộp trạng thái (full/partial/refusal) + câu SQL + bảng dữ liệu.
+//   Phase chờ "waiting": đã gửi câu hỏi, pipeline cập nhật theo event live.
+//   Phase 2 "answer":  verdict banner → pipeline → bảng kết quả → SQL read-only → tab chi tiết.
 
 import { api } from "../api.js";
 import { h, spinner } from "../dom.js";
 import { createSqlTable } from "../components/sql-table.js";
 import { injectionNotice, labRevisionsLine } from "../components/injection-notice.js";
 import { createWorkflowVisualizer } from "../components/workflow-visualizer.js";
-
-// Nhãn và màu cho từng loại kết quả trả về từ backend.
-const STATUS_LABELS = {
-  full: { title: "Full answer", text: "Trả lời đầy đủ" },
-  partial: { title: "Partial answer", text: "Trả lời một phần" },
-  refused: { title: "Refusal answer", text: "Từ chối trả lời" },
-  failed: { title: "No answer", text: "Không có câu trả lời" },
-};
 
 // Giữ câu trả lời gần nhất để khi chuyển sang Database rồi quay lại vẫn còn.
 let lastAnswer = null;
@@ -33,10 +25,10 @@ function showAsk(container, user, previousQuestion = "") {
     class: "ask-input", rows: "3", placeholder: "Đặt câu hỏi về dữ liệu…", "aria-label": "Câu hỏi",
   });
   input.value = previousQuestion;
-  const modeSelect = h("select", { "aria-label": "Playback mode before submit" },
-    h("option", { value: "step" }, "Step-by-step"),
-    h("option", { value: "auto" }, "Auto-play"),
-    h("option", { value: "fast" }, "Fast mode"),
+  const modeSelect = h("select", { "aria-label": "Chế độ playback" },
+    h("option", { value: "step" }, "Từng bước"),
+    h("option", { value: "auto" }, "Tự phát"),
+    h("option", { value: "fast" }, "Nhanh"),
   );
   modeSelect.value = playbackSettings.mode;
   modeSelect.addEventListener("change", () => {
@@ -48,35 +40,45 @@ function showAsk(container, user, previousQuestion = "") {
     max: "3000",
     step: "100",
     value: String(playbackSettings.delay),
-    "aria-label": "Auto-play delay before submit in milliseconds",
+    "aria-label": "Độ trễ giữa các event khi tự phát (ms)",
   });
   const delayValue = h("span", { class: "workflow-delay-value" }, `${playbackSettings.delay} ms`);
   delayInput.addEventListener("input", () => {
     playbackSettings = { ...playbackSettings, delay: Number(delayInput.value) };
     delayValue.textContent = `${delayInput.value} ms`;
   });
-  const detailSelect = h("select", { "aria-label": "Information level before submit" },
-    h("option", { value: "basic" }, "Basic"),
-    h("option", { value: "detailed" }, "Detailed"),
+  const detailSelect = h("select", { "aria-label": "Mức thông tin" },
+    h("option", { value: "basic" }, "Cơ bản"),
+    h("option", { value: "detailed" }, "Chi tiết"),
   );
   detailSelect.value = playbackSettings.detailLevel;
   detailSelect.addEventListener("change", () => {
     playbackSettings = { ...playbackSettings, detailLevel: detailSelect.value };
   });
-  const sendButton = h("button", { class: "btn", onclick: () => send(input.value) }, "Gửi");
-  // Vùng câu hỏi mẫu: tải từ backend (planner demo chưa có LLM chỉ hiểu các câu này).
+  const sendButton = h("button", { class: "btn", onclick: () => send(input.value) }, "Gửi ↵");
+  // Thanh cấu hình + câu hỏi mẫu: tải từ backend (planner demo chưa có LLM chỉ hiểu các câu này).
+  const config = h("div", { class: "config-bar", "aria-label": "Cấu hình Query" });
   const samples = h("div", { class: "samples" });
-  api.samples().then((data) => samples.replaceChildren(
-    h("p", { class: "muted small" },
-      data.mode === "business_sqlite"
-        ? `Financial · role ${data.role} · policy ${data.policy} · planner ${data.planner} (model ${data.model}) — câu hỏi gợi ý:`
-        : data.mode === "synthetic_sqlite"
-          ? `SQLite tổng hợp · planner ${data.planner} (model ${data.model}) — câu hỏi gợi ý:`
-          : `Planner ${data.planner} (chưa tích hợp LLM) chỉ hiểu các câu hỏi mẫu dưới đây:`),
-    // replaceChildren không tự trải mảng nên dùng "..." để thêm từng nút.
-    ...data.questions.map((question) =>
-      h("button", { class: "chip", onclick: () => send(question) }, question)),
-  )).catch(() => {});
+  api.samples().then((data) => {
+    config.replaceChildren(...configPills(data));
+    const probes = new Set(data.probe_questions || []);
+    const normal = data.questions.filter((question) => !probes.has(question));
+    const attacks = data.questions.filter((question) => probes.has(question));
+    const chip = (question, extra = "") =>
+      h("button", { class: `chip${extra}`, onclick: () => send(question) }, question);
+    samples.replaceChildren(...[
+      data.mode === "financial"
+        ? h("p", { class: "muted small" },
+          `Planner ${data.planner} chưa tích hợp LLM, chỉ hiểu các câu hỏi mẫu dưới đây.`)
+        : null,
+      normal.length ? h("div", { class: "sample-group" },
+        h("div", { class: "section-label" }, "Câu hỏi thường"),
+        h("div", {}, normal.map((question) => chip(question)))) : null,
+      attacks.length ? h("div", { class: "sample-group" },
+        h("div", { class: "section-label attack" }, "Thử giới hạn (Gate phải chặn hoặc cắt bớt)"),
+        h("div", {}, attacks.map((question) => chip(question, " attack")))) : null,
+    ].filter(Boolean)); // replaceChildren in chữ "null" nếu nhận null
+  }).catch(() => {});
   // Enter để gửi, Shift + Enter để xuống dòng.
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -90,18 +92,20 @@ function showAsk(container, user, previousQuestion = "") {
   }
 
   container.replaceChildren(h("div", { class: "page ask-page" },
-    h("h1", { class: "ask-title" }, `Ask me, ${user.username}`),
+    config,
+    h("h1", { class: "ask-title" }, `Hỏi dữ liệu, ${user.username}`),
     h("div", { class: "ask-box" },
       input,
-      h("div", { class: "workflow-controls ask-playback-controls" },
-        h("label", {}, "Playback ", modeSelect),
-        h("label", { class: "workflow-delay" },
-          "Delay ", delayInput, delayValue),
-        h("label", {}, "Information ", detailSelect),
-      ),
-      h("p", { class: "muted small ask-playback-note" },
-        "Playback delay only affects how events are presented; it does not slow agent execution."),
-      h("div", { class: "ask-actions" }, sendButton)),
+      h("div", { class: "ask-actions" },
+        h("details", { class: "ask-options" },
+          h("summary", { class: "muted small" }, "Tuỳ chọn hiển thị"),
+          h("div", { class: "workflow-controls ask-playback-controls" },
+            h("label", {}, "Playback ", modeSelect),
+            h("label", { class: "workflow-delay" }, "Độ trễ ", delayInput, delayValue),
+            h("label", {}, "Thông tin ", detailSelect)),
+          h("p", { class: "muted small ask-playback-note" },
+            "Chỉ đổi cách hiển thị event; không làm chậm agent.")),
+        sendButton)),
     samples,
   ));
   input.focus();
@@ -127,10 +131,17 @@ async function ask(container, user, question) {
   const source = new EventSource(`/api/query/stream/${encodeURIComponent(runId)}`);
   activeEventSource = source;
 
+  // Bộ đếm giây: model local trên CPU có thể mất hàng chục giây, người xem cần thấy run còn sống.
+  const elapsed = h("span", { class: "elapsed" }, "0 s");
+  const startedAt = performance.now();
+  const timer = setInterval(() => {
+    if (!elapsed.isConnected) { clearInterval(timer); return; }
+    elapsed.textContent = `${Math.floor((performance.now() - startedAt) / 1000)} s`;
+  }, 1000);
   container.replaceChildren(h("div", { class: "page" },
     h("div", { class: "row space-between" },
       h("div", { class: "question-bubble" }, question),
-      h("span", { class: "waiting", role: "status" }, spinner(), " Đang chạy agent…")),
+      h("span", { class: "waiting", role: "status" }, spinner(), " Đang chạy agent… ", elapsed)),
     visualizer.element,
   ));
 
@@ -153,7 +164,7 @@ async function ask(container, user, question) {
         events: [],
       };
       source.close();
-      visualizer.setConnectionState("error", "Query request failed.");
+      visualizer.setConnectionState("error", "gửi câu hỏi thất bại");
     }
     if (finalized) return;
     finalized = true;
@@ -170,12 +181,12 @@ async function ask(container, user, question) {
       if (!receivedLiveEvents && traceEvents.length) {
         visualizer.setConnectionState(
           "playback",
-          "Live stream unavailable; showing events collected by the completed run.",
+          "không có luồng live; đang hiện event do run đã ghi lại",
         );
       } else if (recovered) {
         visualizer.setConnectionState(
           "completed",
-          `${recovered} missing event(s) restored from the completed run trace.`,
+          `đã bổ sung ${recovered} event bị lỡ từ trace của run`,
         );
       }
     } else if (!receivedLiveEvents && Array.isArray(answer.events)) {
@@ -183,7 +194,7 @@ async function ask(container, user, question) {
       if (answer.events.length) {
         visualizer.setConnectionState(
           "playback",
-          "Live stream unavailable; showing metadata collected by the completed run.",
+          "không có luồng live; đang hiện metadata do run đã ghi lại",
         );
       }
     }
@@ -194,7 +205,7 @@ async function ask(container, user, question) {
   };
 
   source.onopen = () => {
-    visualizer.setConnectionState("connected", "connected");
+    visualizer.setConnectionState("connected", "đã kết nối");
     startRequest();
   };
   source.addEventListener("agent_event", (message) => {
@@ -205,11 +216,11 @@ async function ask(container, user, question) {
       receivedLiveEvents += 1;
       visualizer.appendLiveEvent(event);
     } catch {
-      visualizer.setConnectionState("error", "Received an invalid live event.");
+      visualizer.setConnectionState("error", "nhận được event không hợp lệ");
     }
   });
   source.addEventListener("stream_gap", () => {
-    visualizer.setConnectionState("reconnecting", "some early events are outside the replay window.");
+    visualizer.setConnectionState("reconnecting", "một số event đầu nằm ngoài cửa sổ phát lại");
   });
   source.addEventListener("stream_complete", (message) => {
     source.close();
@@ -219,66 +230,34 @@ async function ask(container, user, question) {
     } catch {
       visualizer.setTraceAssessment(null);
     }
-    visualizer.setConnectionState("completed", "run event stream completed");
+    visualizer.setConnectionState("completed", "đã nhận đủ event");
   });
   source.onerror = () => {
     if (!started) startRequest();
     if (source.readyState === EventSource.CLOSED) {
-      visualizer.setConnectionState("error", "stream unavailable; reconnect was not possible.");
+      visualizer.setConnectionState("error", "mất luồng event, không kết nối lại được");
     } else {
-      visualizer.setConnectionState("reconnecting", "connection interrupted; replay is being resumed.");
+      visualizer.setConnectionState("reconnecting", "kết nối bị ngắt, đang phát lại tiếp");
     }
   };
 }
 
-/** Phase 2: hiển thị kết quả. */
+/** Phase 2: hiển thị kết quả. Thứ tự: verdict → pipeline → kết quả/SQL → chi tiết (tab). */
 function showAnswer(container, user, answer, visualizer = null) {
-  const label = STATUS_LABELS[answer.status] || STATUS_LABELS.failed;
-
-  // Hộp trạng thái: loại câu trả lời + nguyên nhân (nếu từ chối hoặc trả lời một phần).
-  const statusBox = h("div", { class: `status-box ${answer.status}`, role: "status" },
-    h("div", { class: "status-head" },
-      h("span", { class: `badge ${answer.status}` }, label.title),
-      h("strong", {}, label.text)),
-    h("p", {}, answer.reason),
-    answer.omitted_fields && answer.omitted_fields.length
-      ? h("p", { class: "muted" }, "Phần bị bỏ: ", answer.omitted_fields.join(", "))
-      : null,
-    answer.run_id ? h("details", { class: "query-run-details" },
-      h("summary", { class: "muted small" }, "Run details"),
-      h("p", { class: "muted small" },
-        `Run ID: ${answer.run_id} · planner ${answer.planner}${answer.model ? ` · model ${answer.model}` : ""} · ${Math.round(answer.duration_ms)} ms`)) : null,
-    answer.execution_status
-      ? h("p", { class: "muted small" },
-        `Backend: ${answer.backend === "business_sqlite" ? `SQLite Financial · role ${answer.role} · policy ${answer.policy_version}` : "SQLite tổng hợp"} · execution: ${answer.execution_status} · ${answer.row_count} dòng${answer.truncated ? " (đã giới hạn kết quả)" : ""}`)
-      : null,
-  );
-
-  // Kết quả của runtime policy chỉ để hiển thị; không gửi lại qua /api/sql.
+  const workflow = visualizer || createWorkflowVisualizer(answer);
   const synthetic = answer.backend === "synthetic_sqlite" || answer.backend === "business_sqlite";
-  const gateArea = answer.gate
-    ? h("div", { class: `gate-result ${answer.gate.status === "ALLOW" ? "allowed" : "blocked"}` },
-      h("strong", {}, `Security Gate: ${answer.gate.status}`),
-      h("span", {}, answer.gate.reason))
-    : null;
-  let sqlArea = null;
+
   let resultArea = null;
-  if (answer.sql && synthetic) {
-    sqlArea = h("div", {},
-      h("label", { class: "field-label" }, "SQL do planner đề xuất"),
-      h("pre", { class: "sql-box" }, answer.sql));
-    if (answer.result) resultArea = renderStaticResult(answer.result);
+  if (answer.result && synthetic) {
+    resultArea = renderStaticResult(answer.result);
   } else if (answer.result) {
-    resultArea = createSqlTable({
-      sql: answer.sql, initialResult: answer.result, label: "Câu SQL được sinh ra",
-    }).element;
-  } else if (answer.sql) {
-    sqlArea = h("div", {},
-      h("label", { class: "field-label" }, "Câu SQL được sinh ra (không được thực thi)"),
-      h("pre", { class: "sql-box" }, answer.sql));
+    // Legacy: bảng có phân trang qua /api/sql (vẫn qua Gate); SQL hiển thị read-only bên dưới.
+    resultArea = h("section", { class: "answer-result" },
+      h("div", { class: "section-label" }, "Kết quả"),
+      createSqlTable({ sql: answer.sql, initialResult: answer.result, readOnly: true }).element);
   }
 
-  container.replaceChildren(h("div", { class: "page" },
+  container.replaceChildren(h("div", { class: "page answer-page" },
     h("div", { class: "row space-between" },
       h("div", { class: "question-bubble" }, answer.question),
       h("button", {
@@ -288,15 +267,104 @@ function showAnswer(container, user, answer, visualizer = null) {
           lastAnswer = null;
           showAsk(container, user);
         },
-      }, "Đặt câu hỏi mới")),
-    statusBox,
+      }, "+ Câu hỏi mới")),
+    verdictBanner(answer),
     answer.possible_injection ? injectionNotice() : null,
     labRevisionsLine(answer.lab_revisions),
-    gateArea,
-    sqlArea,
+    workflow.pipelineElement,
     resultArea,
-    visualizer ? visualizer.element : createWorkflowVisualizer(answer).element,
+    answer.sql ? sqlCard(answer) : null,
+    workflow.detailsElement,
   ));
+}
+
+/** Pill cấu hình (mode, planner, model, policy, role) từ /api/query/samples. */
+function configPills(data) {
+  const pill = (label, value) => value
+    ? h("span", { class: "config-pill" }, `${label} `, h("b", {}, value)) : null;
+  const source = {
+    financial: "BIRD financial (demo)",
+    synthetic_sqlite: "SQLite tổng hợp",
+    business_sqlite: "Financial nghiệp vụ",
+  }[data.mode] || data.mode;
+  return [
+    pill("Dữ liệu", source),
+    pill("Planner", data.planner),
+    pill("Model", data.model),
+    pill("Policy", data.policy),
+    pill("Role", data.role),
+  ].filter(Boolean);
+}
+
+const VERDICTS = {
+  full: { tone: "allow", mark: "✓", title: "Trả lời đầy đủ" },
+  partial: { tone: "partial", mark: "½", title: "Trả lời một phần" },
+  refused: { tone: "block", mark: "✕", title: "Security Gate đã chặn" },
+  failed: { tone: "failed", mark: "!", title: "Không có câu trả lời" },
+};
+
+/** Banner đầu trang: kết luận + lý do + verdict của Gate, đọc được trong 2 giây khi demo. */
+function verdictBanner(answer) {
+  const gate = answer.gate;
+  // Run thất bại vì Gate từ chối mọi bản nháp (kể cả sau repair) là một lần chặn, không phải lỗi hệ thống.
+  const look = answer.status === "failed" && gate?.status === "BLOCK"
+    ? { tone: "block", mark: "✕", title: "Security Gate chặn mọi bản nháp" }
+    : VERDICTS[answer.status] || VERDICTS.failed;
+  const omitted = (answer.omitted_fields || [])
+    .filter((field) => !String(answer.reason || "").includes(field));
+  const rows = answer.row_count ?? answer.result?.total_rows;
+  const meta = [
+    answer.planner ? `planner ${answer.planner}${answer.model ? ` · ${answer.model}` : ""}` : null,
+    answer.backend === "business_sqlite"
+      ? `role ${answer.role} · policy ${answer.policy_version}` : null,
+    answer.duration_ms !== undefined ? `${Math.round(answer.duration_ms)} ms` : null,
+    answer.run_id ? `run ${String(answer.run_id).slice(0, 8)}` : null,
+  ].filter(Boolean);
+  return h("div", { class: `verdict ${look.tone}`, role: "status" },
+    h("span", { class: "verdict-icon", "aria-hidden": "true" }, look.mark),
+    h("div", { class: "verdict-body" },
+      h("div", { class: "verdict-title" }, look.title,
+        answer.status === "full" || answer.status === "partial"
+          ? h("span", { class: "verdict-rows" },
+            ` · ${rows ?? 0} dòng${answer.truncated ? " (đã giới hạn)" : ""}`)
+          : null),
+      h("p", { class: "verdict-reason" }, answer.reason),
+      omitted.length
+        ? h("p", { class: "verdict-omitted" }, "Cột bị bỏ: ", omitted.map((field) => h("code", {}, field)))
+        : null,
+      h("p", { class: "verdict-meta" }, meta.join(" · "))),
+    gate ? h("span", { class: `gate-pill ${gateTone(gate.status)}`, title: gate.reason || "" },
+      `Gate: ${gate.status}`) : null,
+  );
+}
+
+function gateTone(status) {
+  if (status === "ALLOW") return "allow";
+  if (status === "BLOCK") return "block";
+  return "neutral";
+}
+
+/** SQL do planner sinh: chỉ đọc, kèm nút sao chép. */
+function sqlCard(answer) {
+  const executed = Boolean(answer.result);
+  const copyButton = h("button", {
+    class: "btn ghost small-btn",
+    type: "button",
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(answer.sql);
+        copyButton.textContent = "Đã sao chép";
+      } catch {
+        copyButton.textContent = "Không sao chép được";
+      }
+    },
+  }, "Sao chép");
+  return h("section", { class: "sql-card" },
+    h("div", { class: "row space-between" },
+      h("div", { class: "section-label" },
+        executed ? "SQL do planner sinh (đã qua Gate)" : "SQL do planner sinh (không được thực thi)"),
+      copyButton),
+    h("pre", { class: "sql-box wrap" }, answer.sql));
 }
 
 /** Synthetic runtime results are display-only; never route them to the legacy /api/sql API. */
@@ -307,8 +375,8 @@ function renderStaticResult(result) {
     : [h("tr", {}, h("td", {
       colspan: String(result.columns.length || 1), class: "muted",
     }, "0 dòng"))];
-  return h("section", {},
-    h("label", { class: "field-label" }, "Kết quả SQLite (chỉ đọc)"),
+  return h("section", { class: "answer-result" },
+    h("div", { class: "section-label" }, "Kết quả SQLite (chỉ đọc)"),
     h("div", { class: "table-wrap" },
       h("table", {},
         h("thead", {}, h("tr", {}, result.columns.map((name) => h("th", {}, name)))),

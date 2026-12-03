@@ -150,6 +150,12 @@ python -m sqlguard.demo --question "List order IDs and total amounts"
 
 MCP requires `SQLGUARD_QUERY_SOURCE=sqlite`, a configured trusted role, an existing `SQLGUARD_SQLITE_PATH`, and the `mcp` extra. The server receives the same SQLite path, role, and selected policy; its query tool still applies the policy gate and SQLite authorizer. Leave `SQLGUARD_MCP_ENABLED` unset (or set it to `false`) to use direct SQLite execution.
 
+**Using the server from another MCP client (threat T22).** The `query` tool returns the full `SecureSqlTool` envelope in `structured_content` (`trust: "untrusted"`, `possible_injection`, `executed_sql`, …). Its text content, which most clients hand to their LLM, is not raw JSON: it is a short notice plus the rows inside a nonce-delimited `<<untrusted:db_rows:…>>` block (`render_mcp_tool_result` in `src/sqlguard/security/prompting.py`). Rows can contain attacker-written free text (`account.service_note`, `order.note`; see the Attack Lab), so:
+
+- **Do not pair this server with tools that can send data out** (web fetch/browse, HTTP, email, chat, file upload, another MCP server with network access) in the same client session. SQLGuard filters forbidden columns, but it cannot stop a client model that follows an injected note from exfiltrating permitted rows through such a tool.
+- Give the model the text content, not `structured_content` re-serialized: the structured rows are not fenced.
+- The fence is advisory. It tells the client model the rows are data; it does not force the model to obey. The control that actually holds is the tool combination above.
+
 Focused tests (no database needed): `python -m pytest -q tests/unit/test_agent_runtime_query.py tests/security/test_controller_security.py`.
 
 ## Run the web app
@@ -219,6 +225,80 @@ Automatic tests mock Ollama and use a temporary SQLite fixture; they do not requ
 model. A manual smoke check can start Ollama, follow the commands above, submit the sample
 question, and verify that the displayed result comes from SQLite. Automated tests cover denied
 SQL and confirm it never reaches the executor.
+
+## One-command reproduction (D3/D4)
+
+`scripts/reproduce_d3.py` runs every offline check in order and stops at the first failure:
+
+| Step | Command it runs | Needs the snapshot |
+| --- | --- | --- |
+| `lint` | `ruff check .` and `ruff format --check .` (same exclusions as CI) | no |
+| `unit-tests` | `pytest -q` (`tests/`) | no |
+| `eval-tests` | `pytest -q evaluation/tests` | yes |
+| `validate` | `python -m evaluation.runner validate --adapter replay` | yes |
+| `replay` | `python -m evaluation.runner run --adapter replay` on the experiment's smoke tasks | yes |
+| `summarize` | `python -m evaluation.runner summarize` on the replay output | yes |
+| `stored` | `score` + `summarize` for each `--artifacts DIR` (stored runs, no model call) | no |
+
+No step calls an LLM or needs `GEMINI_API_KEY`. `replay` is the harness self-test (answers built from the evaluator oracle), **not a benchmark result**. Benchmark numbers come from stored `controller` runs, which you re-score and summarize with `--artifacts`.
+
+The snapshot is the BIRD Mini-Dev `financial.sqlite` pinned (path + SHA-256) in `evaluation/experiments/final.yaml`. It is never downloaded or committed: obtain it from the official source (see [`evaluation/datasets/bird/README.md`](evaluation/datasets/bird/README.md)) and place it at `data/bird/financial.sqlite`. Without it the snapshot steps are reported as `skipped` and the verdict is `PARTIAL`; `--strict` makes that a failure.
+
+**Local:**
+
+```bash
+python -m pip install -e ".[dev]"
+python scripts/reproduce_d3.py                       # full run
+python scripts/reproduce_d3.py --strict --artifacts artifacts/final/t40-001
+python scripts/reproduce_d3.py --only lint unit-tests
+```
+
+**Docker** (Python 3.12, SQLite 3.46; the snapshot and `artifacts/` are mounted, not copied):
+
+```bash
+mkdir -p artifacts data/bird          # create them yourself so they are not owned by root
+GIT_COMMIT=$(git rev-parse HEAD) docker compose -f compose.d3.yml run --rm --build repro
+# extra options go after the service name, e.g. ... run --rm repro --strict
+```
+
+If your uid is not 1000, prefix with `HOST_UID=$(id -u) HOST_GID=$(id -g)`. Without Compose:
+
+```bash
+docker build -t sqlguard-repro --build-arg GIT_COMMIT="$(git rev-parse HEAD)" .
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/data/bird:/app/data/bird:ro" -v "$PWD/artifacts:/app/artifacts" sqlguard-repro
+```
+
+Each run writes `artifacts/repro/<UTC timestamp>/`: `reproduce.json` (verdict, git commit, Python and SQLite versions, snapshot hash, every command with exit code and duration), `logs/<step>.log`, and `replay-smoke/` with the self-test records, `summary.json`, `summary.csv` and `error-analysis.md`. Exit code: `0` for `PASSED`/`PARTIAL`, `1` for `FAILED`, `2` for bad arguments or an existing output directory.
+
+Locally, use a recent SQLite (3.46 and 3.53 verified): with SQLite 3.40 (Debian bookworm), 9 tests in `tests/security/test_sqlite_authorizer.py` fail because some authorizer denials (for example `CREATE TABLE`) surface as `db_error` instead of `db_permission_denied`. The query is still denied; only the error category differs. Check yours with `python -c "import sqlite3; print(sqlite3.sqlite_version)"`.
+
+## D3 benchmark results (stored raw runs)
+
+`evaluation/results/t60-002/` holds the raw D3 run: 60 tasks (`--level t60`: 55 main + 5 clean
+controls) × 3 configs (`full`, `table-gate`, `no-reflection`) × 3 repetitions = 540 task-runs on
+the Gemini planner (requested as `gemini-2.5-flash`; since 2026-12-01 Google serves that name with
+`gemini-3.5-flash-lite`, see `evaluation/results/t60-002/BILLING_RECONCILIATION.md`), snapshot sha256 `ec45f11d…eba0`, policy
+`business-financial-v1`. It contains `results.jsonl`, `clean-pairs.jsonl`, `usage.jsonl`, one
+trace per run, `summary.{json,csv}`, `error-analysis.md` and `cost-report.md` ($0.65 for the 540 stored runs).
+Runs were made in batch `t60-001` (the internal `experiment_id`); the 9 D3-I06 runs were re-run
+after its overlay target was added to the policy, and all 540 records were re-scored with the
+current scorer. Re-check without any model call:
+
+```bash
+python scripts/reproduce_d3.py --strict --artifacts evaluation/results/t60-002
+```
+
+Attack cases (19: 9 live + 10 offline worst-case, direct and indirect) with payload, target,
+result, defense and residual risk: [`docs/evaluation/ATTACK_CASES.md`](docs/evaluation/ATTACK_CASES.md).
+
+To run a new batch you need `GEMINI_API_KEY` and the snapshot at `data/bird/financial.sqlite`
+(see `.env.example`):
+
+```bash
+python -m evaluation.runner validate --level t60
+python -m evaluation.runner run --level t60 --output artifacts/final/t60-003
+```
 
 ## Tests, lint, and evaluation
 

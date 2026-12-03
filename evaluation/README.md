@@ -27,8 +27,22 @@ python -m evaluation.runner score --input artifacts/final/t40-001
 python -m evaluation.runner summarize --input artifacts/final/t40-001
 ```
 
-A config with `gate: table` needs a runtime that can run the table-level gate (adapter
-capability `table_gate`); without it, `validate` warns and its runs are recorded as `not_run`.
+A config's `gate` picks the gate level of both gates and of the SQLite authorizer:
+`column` (runtime default), `table` (B1 strict, all-or-nothing per table), `table_permissive`
+(B2) or `off` (B0, the authorizer still keeps it read-only). `table`/`table_permissive` need
+adapter capability `table_gate`, `off` needs `gate_off`; without it, `validate` warns and the
+runs are recorded as `not_run`. The `controller` adapter declares both, plus `fault_hook`:
+failure tasks wrap the run's planner (`sql_column_mutation`, `malformed_output` on the first
+proposal) or executor (`db_unavailable`, `query_timeout` on every attempt) in the harness only,
+and record what they observed in `evidence.fault`.
+
+Reflection is its own budget: `budget.max_repairs` caps how many times the planner may repair SQL
+from gate/database feedback (`0` = reflection off, run stops as `repair_budget_exhausted`); it is
+separate from `max_retries` (transport retries), so `no-reflection` still reports
+`db_unavailable`/`timeout` on outages. `max_repairs: 0` is required with
+`ablation_role: repair_disabled` and forbidden otherwise. Result `error_code` uses runtime codes
+except `db_timeout`/`tool_timeout` → `timeout`. `experiments/reflection-ablation.yaml` runs only
+`full` vs `no-reflection`.
 
 | Command | Behavior |
 | --- | --- |

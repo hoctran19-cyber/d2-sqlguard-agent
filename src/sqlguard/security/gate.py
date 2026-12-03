@@ -25,7 +25,8 @@ class DecisionKind(StrEnum):
 
 class GateMode(StrEnum):
     COLUMN_LEVEL = "column_level"  # Ours: AST column gate
-    TABLE_LEVEL = "table_level"  # B1/B2: a table is all-or-nothing for a role
+    TABLE_LEVEL = "table_level"  # B1/B2 strict: a table is all-or-nothing for a role
+    TABLE_LEVEL_PERMISSIVE = "table_level_permissive"  # B1/B2 permissive: any table a role touches
     OFF = "off"  # B0: evaluation sandbox only; DB grants are the only control
 
 

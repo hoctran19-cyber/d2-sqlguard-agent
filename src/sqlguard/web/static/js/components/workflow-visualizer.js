@@ -9,13 +9,13 @@ import {
 } from "../workflow.js";
 
 const STATUS_LABELS = {
-  pending: "Pending",
-  running: "Running",
-  retrying: "Retrying",
-  success: "Success",
-  rejected: "Rejected",
-  failed: "Failed",
-  skipped: "Skipped",
+  pending: "Chờ",
+  running: "Đang chạy",
+  retrying: "Thử lại",
+  success: "Xong",
+  rejected: "Bị chặn",
+  failed: "Lỗi",
+  skipped: "Bỏ qua",
 };
 
 const EVENT_LABELS = {
@@ -50,6 +50,27 @@ const EVENT_LABELS = {
   budget_exhausted: "Execution budget exhausted",
 };
 
+// Nhãn ngắn cho stepper pipeline (giữ thuật ngữ tiếng Anh cho tên module).
+const STEP_LABELS = {
+  prompt: "Câu hỏi",
+  memory_context: "Memory",
+  planner: "Planner",
+  gate: "Security Gate",
+  tool: "Tool",
+  database: "Database",
+  result: "Kết quả",
+};
+
+const STEP_STATUS = {
+  pending: { mark: "·", text: "chờ" },
+  running: { mark: "…", text: "đang chạy" },
+  retrying: { mark: "↻", text: "thử lại" },
+  success: { mark: "✓", text: "xong" },
+  rejected: { mark: "✕", text: "bị chặn" },
+  failed: { mark: "!", text: "lỗi" },
+  skipped: { mark: "–", text: "bỏ qua" },
+};
+
 const FLOW_NODE_IDS = [
   "prompt",
   "memory_context",
@@ -72,7 +93,7 @@ export function createWorkflowVisualizer(
   let answerState = { ...answer };
   let liveMode = live;
   let connectionState = live ? "connecting" : "playback";
-  let connectionMessage = live ? "Connecting to live event stream…" : "Playback of collected events";
+  let connectionMessage = live ? "Đang kết nối luồng event…" : "Phát lại event đã ghi";
   let followLive = true;
   let traceAssessment = answer.trace_assessment || null;
   const seenSequences = new Set(events.map((event) => event.stream_sequence).filter(Boolean));
@@ -88,41 +109,42 @@ export function createWorkflowVisualizer(
   };
 
   const canvas = h("div", { class: "workflow-canvas" });
+  const secondaryNodes = h("div", { class: "workflow-secondary-nodes" });
   const timeline = h("ol", { class: "workflow-timeline" });
   const eventDetail = h("section", { class: "workflow-event-detail", "aria-live": "polite" });
   const connectionStatus = h("p", { class: "workflow-connection", role: "status" });
   const emptyState = h("p", { class: "muted", role: "status" },
-    "Waiting for the first agent event…");
-  const modeSelect = h("select", { "aria-label": "Playback mode" },
-    h("option", { value: "step" }, "Step-by-step"),
-    h("option", { value: "auto" }, "Auto-play"),
-    h("option", { value: "fast" }, "Fast mode"),
+    "Đang chờ event đầu tiên của agent…");
+  const modeSelect = h("select", { "aria-label": "Chế độ playback" },
+    h("option", { value: "step" }, "Từng bước"),
+    h("option", { value: "auto" }, "Tự phát"),
+    h("option", { value: "fast" }, "Nhanh"),
   );
   modeSelect.value = playbackSnapshot.mode;
   const delayLabel = h("label", { class: "workflow-delay" },
-    "Delay ",
+    "Độ trễ ",
     h("input", {
       type: "range",
       min: "0",
       max: "3000",
       step: "100",
       value: String(playbackSnapshot.delay),
-      "aria-label": "Auto-play delay in milliseconds",
+      "aria-label": "Độ trễ giữa các event khi tự phát (ms)",
     }),
     h("span", { class: "workflow-delay-value" }, `${playbackSnapshot.delay} ms`),
   );
   const delayInput = delayLabel.querySelector("input");
   const delayValue = delayLabel.querySelector("span");
-  const detailSelect = h("select", { "aria-label": "Information level" },
-    h("option", { value: "basic" }, "Basic"),
-    h("option", { value: "detailed" }, "Detailed"),
+  const detailSelect = h("select", { "aria-label": "Mức thông tin" },
+    h("option", { value: "basic" }, "Cơ bản"),
+    h("option", { value: "detailed" }, "Chi tiết"),
   );
   detailLevel = playbackOptions.detailLevel || detailLevel;
   detailSelect.value = detailLevel;
   const controls = h("div", { class: "workflow-controls" },
     h("label", {}, "Playback ", modeSelect),
     delayLabel,
-    h("label", {}, "Information ", detailSelect),
+    h("label", {}, "Thông tin ", detailSelect),
   );
   const playbackButtons = h("div", { class: "workflow-playback-buttons" });
   const summary = h("div", { class: "workflow-run-summary" });
@@ -161,22 +183,50 @@ export function createWorkflowVisualizer(
     renderSelectedEvent();
   });
 
-  root.append(
-    h("h2", { class: "workflow-title" }, "Workflow Visualizer"),
-    connectionStatus,
-    h("p", { class: "muted small" },
-      "Live execution updates as events arrive. Playback only controls presentation; it never pauses AgentController."),
-    controls,
-    playbackButtons,
-    summary,
-    assessment,
+  // Pipeline (luôn hiện) tách khỏi phần chi tiết (tab) để trang Query đặt kết quả ở giữa.
+  const pipelineElement = h("section", { class: "pipeline-panel", "aria-label": "Pipeline của agent" },
+    h("div", { class: "pipeline-head" },
+      h("h2", { class: "pipeline-title" }, "Pipeline của agent"),
+      connectionStatus),
     canvas,
-    h("h3", {}, "Execution Timeline"),
-    timeline,
-    eventDetail,
     emptyState,
-    runDetails,
   );
+  const tabs = [
+    { id: "timeline", label: "Timeline", panel: h("div", { class: "workflow-tab-panel" },
+      controls,
+      h("p", { class: "muted small" },
+        "Playback chỉ điều khiển cách hiển thị event; không làm chậm hay tạm dừng AgentController."),
+      playbackButtons,
+      timeline,
+      eventDetail) },
+    { id: "evidence", label: "Trace evidence", panel: h("div", { class: "workflow-tab-panel" }, assessment) },
+    { id: "run", label: "Chi tiết run", panel: h("div", { class: "workflow-tab-panel" },
+      summary,
+      secondaryNodes,
+      runDetails) },
+  ];
+  const tabButtons = tabs.map((tab, index) => h("button", {
+    class: `workflow-tab${index === 0 ? " active" : ""}`,
+    type: "button",
+    role: "tab",
+    "aria-selected": String(index === 0),
+    onclick: () => showTab(tab.id),
+  }, tab.label));
+  tabs.forEach((tab, index) => { tab.panel.hidden = index !== 0; });
+  const detailsElement = h("section", { class: "workflow-panel", "aria-label": "Chi tiết workflow" },
+    h("div", { class: "workflow-tabs", role: "tablist" }, tabButtons),
+    tabs.map((tab) => tab.panel),
+  );
+  root.append(pipelineElement, detailsElement);
+
+  function showTab(id) {
+    tabs.forEach((tab, index) => {
+      const active = tab.id === id;
+      tab.panel.hidden = !active;
+      tabButtons[index].classList.toggle("active", active);
+      tabButtons[index].setAttribute("aria-selected", String(active));
+    });
+  }
 
   renderDynamic();
   renderTimeline();
@@ -185,6 +235,8 @@ export function createWorkflowVisualizer(
   renderRunDetails();
   return {
     element: root,
+    pipelineElement,
+    detailsElement,
     appendLiveEvent(event) {
       const sequence = event.stream_sequence;
       if (sequence && seenSequences.has(sequence)) return;
@@ -231,7 +283,7 @@ export function createWorkflowVisualizer(
       h("span", {}, `Planner calls: ${all.counts.plannerCalls}`),
       h("span", {}, `SQL checks: ${all.counts.sqlAttempts}`),
       h("span", {}, `Tool calls: ${all.counts.toolCalls}`),
-      h("span", {}, `Final state: ${all.finalStatus || (liveMode ? "running" : "Not provided")}`),
+      h("span", {}, `Final state: ${all.finalStatus || (liveMode ? "running" : "chưa có")}`),
     );
   }
 
@@ -240,15 +292,8 @@ export function createWorkflowVisualizer(
       ? events.slice(0, playbackSnapshot.index + 1)
       : events;
     const progress = summarizeWorkflow(visibleEvents, answerState);
-    const cards = FLOW_NODE_IDS.map((nodeId, index) => {
-      const node = WORKFLOW_NODES.find(({ id }) => id === nodeId);
-      return h("div", { class: "workflow-node-wrap" },
-        renderNode(node, progress.statuses[nodeId]),
-        index < FLOW_NODE_IDS.length - 1
-          ? h("span", { class: "workflow-arrow", "aria-hidden": "true" }, "→")
-          : null,
-      );
-    });
+    const steps = FLOW_NODE_IDS.map((nodeId) => renderStep(nodeId, progress.statuses[nodeId],
+      stepDetail(nodeId, progress)));
     const controller = WORKFLOW_NODES.find(({ id }) => id === "controller");
     const controllerEvents = events
       .map((event, index) => ({ event, index }))
@@ -256,30 +301,62 @@ export function createWorkflowVisualizer(
     const controllerFocus = controllerEvents.at(-1)?.index ?? controllerEvents[0]?.index;
 
     canvas.replaceChildren(
-      h("div", { class: "workflow-controller" },
-        renderNode(controller, progress.statuses.controller, controllerFocus),
-        h("span", {}, "Coordinates the run; this is not a single execution step.")),
-      h("div", { class: "workflow-flow" }, cards),
+      h("ol", { class: "pipeline-steps" }, steps),
       renderBranch(progress, visibleEvents),
-      h("div", { class: "workflow-secondary-nodes" },
-        renderNode(WORKFLOW_NODES.find(({ id }) => id === "memory_state"),
-          progress.statuses.memory_state),
-        renderNode(WORKFLOW_NODES.find(({ id }) => id === "observability"),
-          progress.statuses.observability)),
     );
+    secondaryNodes.replaceChildren(
+      renderNode(controller, progress.statuses.controller, controllerFocus),
+      renderNode(WORKFLOW_NODES.find(({ id }) => id === "memory_state"),
+        progress.statuses.memory_state),
+      renderNode(WORKFLOW_NODES.find(({ id }) => id === "observability"),
+        progress.statuses.observability),
+    );
+  }
+
+  /** Một bước của stepper; bấm để chọn event cuối cùng của bước đó trong timeline. */
+  function renderStep(nodeId, status, detail) {
+    const eventIndex = lastEventIndexForNode(nodeId);
+    const look = STEP_STATUS[status] || STEP_STATUS.pending;
+    const selectable = eventIndex !== null && eventIndex !== undefined;
+    return h("li", { class: `pipeline-step ${status || "pending"}` },
+      h("button", {
+        type: "button",
+        // Chỉ đánh dấu khi người xem đang duyệt event (bấm bước/timeline hoặc playback),
+        // không phải event cuối được tự chọn khi theo dõi live.
+        class: `pipeline-step-button${selectable && !followLive && selectedIndex === eventIndex ? " focused" : ""}`,
+        disabled: !selectable,
+        "data-node": nodeId,
+        "aria-label": `${STEP_LABELS[nodeId]}: ${look.text}`,
+        onclick: () => { if (selectable) playback.select(eventIndex); },
+      },
+      h("span", { class: "pipeline-dot", "aria-hidden": "true" }, look.mark),
+      h("span", { class: "pipeline-label" }, STEP_LABELS[nodeId]),
+      h("span", { class: "pipeline-status" }, detail || look.text)));
+  }
+
+  function stepDetail(nodeId, progress) {
+    const status = progress.statuses[nodeId];
+    if (nodeId === "planner" && progress.counts.plannerCalls > 1) {
+      return `${progress.counts.plannerCalls} lần gọi`;
+    }
+    if (nodeId === "gate" && status === "rejected") return "DENY";
+    if (nodeId === "gate" && status === "success") {
+      return progress.counts.sqlAttempts > 1 ? `ALLOW · ${progress.counts.sqlAttempts} lần` : "ALLOW";
+    }
+    return null;
   }
 
   function renderConnection() {
     connectionStatus.className = `workflow-connection ${connectionState}`;
-    connectionStatus.textContent = `${liveMode ? "Live execution" : "Playback"} · ${connectionMessage}`;
+    connectionStatus.textContent = `${liveMode ? "Live" : "Playback"} · ${connectionMessage}`;
   }
 
   function renderEmptyState() {
     emptyState.hidden = events.length > 0;
     if (!events.length && connectionState === "completed") {
-      emptyState.textContent = "The run completed without agent events.";
+      emptyState.textContent = "Run kết thúc mà không có event nào.";
     } else if (!events.length && connectionState === "error") {
-      emptyState.textContent = "Live event connection failed before any events were received.";
+      emptyState.textContent = "Mất kết nối luồng event trước khi nhận được event nào.";
     }
   }
 
@@ -313,36 +390,36 @@ export function createWorkflowVisualizer(
       const toolAfterAllow = allowedIndex >= 0
         && laterEvents.slice(allowedIndex + 1).some((event) => event.event_type === "tool_call_started");
       const repairCause = ["db_schema_error", "db_syntax_error"].includes(repair.error_category)
-        ? `Database ${repair.error_category} observed`
+        ? `Database báo ${repair.error_category}`
         : denied
-          ? "Security Gate rejection observed"
-          : "Repair event observed";
+          ? "Security Gate từ chối"
+          : "Có event repair";
       return h("div", { class: "workflow-branch-path" },
         denied
           ? h("span", { class: "workflow-branch rejected" },
-            "Rejected SQL did not reach the tool")
+            "SQL bị chặn không tới được tool")
           : null,
-        h("span", { class: "workflow-branch repair" }, `${repairCause} → Planner repair`),
+        h("span", { class: "workflow-branch repair" }, `${repairCause} → Planner sửa SQL`),
         h("span", { class: "workflow-branch-arrow", "aria-hidden": "true" },
-          rechecked ? "→ Security Gate re-check observed" : "→ Gate re-check not yet observed"),
+          rechecked ? "→ Security Gate kiểm tra lại" : "→ chưa thấy Gate kiểm tra lại"),
         rechecked && progress.statuses.gate === "success"
-          ? h("span", { class: "workflow-branch" }, "→ Gate allowed execution")
+          ? h("span", { class: "workflow-branch" }, "→ Gate cho phép thực thi")
           : null,
         toolAfterAllow
-          ? h("span", { class: "workflow-branch" }, "→ Tool call observed")
+          ? h("span", { class: "workflow-branch" }, "→ Tool đã được gọi")
           : null,
       );
     }
     if (denied) {
       return h("p", { class: "workflow-branch rejected" },
         progress.counts.toolCalls
-          ? "Gate rejection observed; later tool calls are represented by their own events."
-          : "Security Gate rejection observed → tool execution was not observed.");
+          ? "Gate đã từ chối một lần; các lời gọi tool sau đó có event riêng."
+          : "Security Gate từ chối → SQL không được gửi tới tool, database không bị chạm.");
     }
     const terminal = visibleEvents.at(-1);
     if (terminal && isTerminal(terminal.event_type) && progress.counts.toolCalls === 0) {
       return h("p", { class: "workflow-branch skipped" },
-        "Execution was not observed; the run ended before a tool call.");
+        "Run kết thúc trước khi gọi tool; không có truy vấn nào chạy.");
     }
     return h("p", { class: "workflow-branch" },
       repairCauseFromEvents(visibleEvents));
@@ -352,11 +429,13 @@ export function createWorkflowVisualizer(
     const databaseFailure = visibleEvents.findLast((event) =>
       ["db_schema_error", "db_syntax_error"].includes(event.error_category));
     if (databaseFailure) {
-      return `Database ${databaseFailure.error_category} observed; no repair event is present in this trace.`;
+      return `Database báo ${databaseFailure.error_category}; trace không có event repair.`;
     }
-    return visibleEvents.length
-      ? "No repair event is present in this trace."
-      : "Waiting for repair or retry events.";
+    if (!visibleEvents.length) return "Đang chờ event…";
+    // Chỉ kết luận "không có repair" khi run đã có event kết thúc.
+    return visibleEvents.some((event) => isTerminal(event.event_type))
+      ? "Không có repair hay retry trong run này."
+      : "Đang chạy…";
   }
 
   function renderPlaybackButtons() {
@@ -366,25 +445,25 @@ export function createWorkflowVisualizer(
         type: "button",
         onclick: () => playback.start(),
         disabled: !events.length || playbackSnapshot.running,
-      }, "Play / Resume")]),
+      }, "▶ Phát")]),
       h("button", {
         class: "btn secondary",
         type: "button",
         onclick: () => playback.step(),
         disabled: !events.length,
-      }, "Next step"),
+      }, "Bước tiếp ›"),
       h("button", {
         class: "btn secondary",
         type: "button",
         onclick: () => playback.pause(),
         disabled: !playbackSnapshot.running,
-      }, "Pause"),
+      }, "Tạm dừng"),
       h("button", {
         class: "btn secondary",
         type: "button",
         onclick: () => playback.reset(),
         disabled: !events.length,
-      }, "Reset"),
+      }, "Về đầu"),
       h("span", { class: "muted small" },
         `Event ${playbackSnapshot.index < 0 ? 0 : playbackSnapshot.index + 1} / ${events.length}`),
     );
@@ -415,7 +494,7 @@ export function createWorkflowVisualizer(
   function renderSelectedEvent() {
     if (selectedIndex < 0 || !events[selectedIndex]) {
       eventDetail.replaceChildren(h("p", { class: "muted", role: "status" },
-        events.length ? "Select an event to inspect its metadata." : "No event details available."));
+        events.length ? "Chọn một event trong timeline để xem chi tiết." : "Chưa có event nào."));
       renderTimeline();
       return;
     }
@@ -427,15 +506,15 @@ export function createWorkflowVisualizer(
       h("dd", {}, nodeLabel(eventNode(event.event_type))),
       h("dt", {}, "Module / step"),
       h("dd", {}, [event.module, event.step].filter(Boolean).join(" / ") || "—"),
-      h("dt", {}, "Timestamp"),
+      h("dt", {}, "Thời điểm"),
       h("dd", {}, formatTimestamp(event.timestamp)),
       h("dt", {}, "Run ID"),
-      h("dd", {}, event.run_id || "Not provided"),
-      h("dt", {}, "Status"),
+      h("dd", {}, event.run_id || "chưa có"),
+      h("dt", {}, "Trạng thái"),
       h("dd", {}, event.status || "—"),
-      h("dt", {}, "Duration"),
+      h("dt", {}, "Thời lượng"),
       h("dd", {}, formatDuration(event.duration_ms)),
-      h("dt", {}, "Error category"),
+      h("dt", {}, "Mã lỗi"),
       h("dd", {}, event.error_category || "—"),
       h("dt", {}, "Attempt / retry"),
       h("dd", {}, [
@@ -456,7 +535,7 @@ export function createWorkflowVisualizer(
       (value) => value !== undefined && value !== null,
     );
     eventDetail.replaceChildren(
-      h("h4", {}, "Selected event"),
+      h("h4", {}, "Event đang chọn"),
       metadata,
       detailLevel === "detailed" && hasPayload
         ? h("pre", { class: "workflow-safe-output" }, JSON.stringify(safePayload, null, 2))
@@ -468,17 +547,16 @@ export function createWorkflowVisualizer(
   function renderAssessment() {
     if (!traceAssessment || !traceAssessment.criteria) {
       assessment.replaceChildren(
-        h("h3", {}, "Trace scoring evidence"),
         h("p", { class: "muted" },
-          "Assessment is unavailable until a captured trace can be verified."),
+          "Chưa có đánh giá: trace chưa được ghi đủ để kiểm chứng."),
       );
       return;
     }
     const criteria = Object.entries(traceAssessment.criteria);
     assessment.replaceChildren(
-      h("h3", {}, "Trace scoring evidence"),
       h("p", { class: "muted small" },
-        `Capture: ${traceAssessment.capture_status || "unknown"} · Schema v${traceAssessment.schema_version || "?"}`),
+        `Capture: ${traceAssessment.capture_status || "unknown"} · schema v${traceAssessment.schema_version || "?"} · `
+        + "mỗi tiêu chí chấm trên event đã ghi, bấm \"Bằng chứng\" để xem."),
       h("ul", { class: "workflow-criteria" },
         ...criteria.map(([name, criterion]) => {
           const evidenceIds = Array.isArray(criterion.evidence) ? criterion.evidence : [];
@@ -503,21 +581,23 @@ export function createWorkflowVisualizer(
               : null,
           ].filter(Boolean);
           return h("li", { class: "workflow-criterion" },
-            h("strong", {}, name.replaceAll("_", " ")),
+            h("strong", {}, criterionLabel(name)),
             h("span", { class: `workflow-criterion-status ${criterion.status || "unknown"}` },
               criterion.status || "unknown"),
             detailLevel === "detailed"
-              ? h("p", {}, criterion.reason || "No assessment reason provided.")
+              ? h("p", {}, criterion.reason || "Không có lý do đánh giá.")
               : null,
             detailLevel === "detailed" && criterionDetails.length
               ? h("div", { class: "workflow-criterion-details" }, ...criterionDetails)
               : null,
             detailLevel === "detailed"
               ? evidenceIds.length
-                ? h("ul", { class: "workflow-evidence-list" },
-                  ...evidenceEntries.map(({ reference, event }) =>
-                    renderEvidence(event, reference)))
-                : h("p", { class: "muted small" }, "No event evidence recorded.")
+                ? h("details", { class: "workflow-evidence-group" },
+                  h("summary", { class: "muted small" }, `Bằng chứng (${evidenceIds.length} event)`),
+                  h("ul", { class: "workflow-evidence-list" },
+                    ...evidenceEntries.map(({ reference, event }) =>
+                      renderEvidence(event, reference))))
+                : h("p", { class: "muted small" }, "Không có event làm bằng chứng.")
               : null,
           );
         }),
@@ -528,11 +608,11 @@ export function createWorkflowVisualizer(
   function renderEvidence(event, reference) {
     if (!event) {
       const reason = typeof reference === "string"
-        ? "The referenced event was not found in the captured trace."
-        : "The scoring reference is not a valid event ID.";
+        ? "Không tìm thấy event được tham chiếu trong trace."
+        : "Tham chiếu không phải event ID hợp lệ.";
       return h("li", {},
         h("details", { class: "workflow-evidence-item unavailable" },
-          h("summary", {}, "Evidence unavailable"),
+          h("summary", {}, "Không có bằng chứng"),
           h("p", { class: "muted small" }, reason),
           typeof reference === "string"
             ? h("p", { class: "workflow-evidence-reference" },
@@ -566,19 +646,19 @@ export function createWorkflowVisualizer(
         ),
         h("dl", { class: "workflow-evidence-metadata" },
           h("dt", {}, "Event type"),
-          h("dd", {}, event.event_type || "Not provided"),
-          h("dt", {}, "Timestamp"),
+          h("dd", {}, event.event_type || "chưa có"),
+          h("dt", {}, "Thời điểm"),
           h("dd", {}, formatTimestamp(event.timestamp)),
           h("dt", {}, "Run ID"),
-          h("dd", {}, event.run_id || "Not provided"),
+          h("dd", {}, event.run_id || "chưa có"),
           h("dt", {}, "Module / step"),
           h("dd", {}, module),
-          h("dt", {}, "Status"),
-          h("dd", {}, event.status || "Not provided"),
-          h("dt", {}, "Error category"),
+          h("dt", {}, "Trạng thái"),
+          h("dd", {}, event.status || "chưa có"),
+          h("dt", {}, "Mã lỗi"),
           h("dd", {}, event.error_category || "—"),
           h("dt", {}, "Reason"),
-          h("dd", {}, reason || "No reason recorded."),
+          h("dd", {}, reason || "Không ghi lý do."),
         ),
         detailLevel === "detailed" && hasPayload
           ? h("pre", { class: "workflow-safe-output" }, JSON.stringify(safePayload, null, 2))
@@ -590,7 +670,7 @@ export function createWorkflowVisualizer(
             const index = events.indexOf(event);
             if (index >= 0) playback.select(index);
           },
-        }, "Open event in timeline"),
+        }, "Mở trong timeline"),
       ));
   }
 
@@ -600,13 +680,13 @@ export function createWorkflowVisualizer(
       return;
     }
     const details = [
-      h("h3", {}, "Run summary"),
+      h("h3", {}, "Tóm tắt run"),
       h("p", {}, h("strong", {}, "Planner: "),
-        answerState.planner === "ollama" ? "Ollama Planner" : answerState.planner || "Not provided"),
-      h("p", {}, h("strong", {}, "Final state: "),
-        answerState.execution_status || answerState.status || "Not provided"),
+        answerState.planner || "chưa có", answerState.model ? ` · ${answerState.model}` : ""),
+      h("p", {}, h("strong", {}, "Trạng thái cuối: "),
+        answerState.execution_status || answerState.status || "chưa có"),
       h("p", { class: "muted small" },
-        "SQL and module payloads are shown from redacted trace evidence above; result rows remain in the Query response."),
+        "Payload trong timeline/evidence là bản đã che dữ liệu nhạy cảm; dòng kết quả chỉ nằm trong bảng Kết quả."),
     ];
     runDetails.replaceChildren(...details);
   }
@@ -624,6 +704,12 @@ export function createWorkflowVisualizer(
   }
 }
 
+/** "sql_generation" -> "SQL generation" (CSS capitalize từng biến "sql" thành "Sql"). */
+function criterionLabel(name) {
+  const text = name.replaceAll("_", " ").replace(/\bsql\b/gi, "SQL");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function nodeLabel(id) {
   return WORKFLOW_NODES.find((node) => node.id === id)?.label || "Observability";
 }
@@ -639,13 +725,13 @@ function isTerminal(type) {
 }
 
 function formatTimestamp(value) {
-  if (!value) return "Not provided";
+  if (!value) return "chưa có";
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? String(value) : date.toLocaleString();
 }
 
 function formatDuration(value) {
-  return value === null || value === undefined ? "Not provided" : `${Math.round(value)} ms`;
+  return value === null || value === undefined ? "chưa có" : `${Math.round(value)} ms`;
 }
 
 function eventReason(event) {

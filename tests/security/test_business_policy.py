@@ -261,8 +261,10 @@ def test_analyst_forbidden_display_column_is_dropped_before_the_aggregate_check(
 def test_analyst_aggregate_check_applies_only_in_column_level_mode():
     sql = "SELECT COUNT(*) FROM trans GROUP BY account_id"
     assert check("analyst", sql, mode=GateMode.OFF).allowed
-    # Table-level baseline: the analyst has no fully readable table.
+    # Strict table-level baseline: the analyst has no fully readable table.
     assert check("analyst", sql, mode=GateMode.TABLE_LEVEL).violations == ("table_not_allowed",)
+    # Permissive table-level baseline: tables in allowed_tables(role) are permitted as a whole.
+    assert check("analyst", sql, mode=GateMode.TABLE_LEVEL_PERMISSIVE).allowed
 
 
 @pytest.mark.parametrize(("table", "column"), ALL_COLUMNS)
@@ -375,6 +377,54 @@ def test_executor_rejects_unknown_role(db_path):
     executor = SQLiteExecutor(db_path, POLICY)
     with pytest.raises(ExecutorError):
         asyncio.run(executor.execute("SELECT 1", role="teller", timeout_seconds=1, max_rows=1))
+
+
+def test_table_level_modes_pair_gate_and_sqlite_authorizer_for_baselines(db_path):
+    # Strict TABLE_LEVEL: operator has full columns only on disp/trans/order; client is denied.
+    strict_gate = PolicySQLGate(SecurityContext("operator"), POLICY, mode=GateMode.TABLE_LEVEL)
+    strict_exec = SQLiteExecutor(db_path, POLICY, gate_mode=GateMode.TABLE_LEVEL)
+    assert strict_gate.check("SELECT client_id, full_name FROM client").violations == (
+        "table_not_allowed",
+    )
+    strict_ok = strict_gate.check("SELECT disp_id, client_id FROM disp")
+    assert strict_ok.allowed
+    rows = asyncio.run(
+        strict_exec.execute(
+            strict_ok.normalized_sql, role="operator", timeout_seconds=3, max_rows=5
+        )
+    )
+    assert len(rows.rows) == 3
+    with pytest.raises(ExecutorError) as denied_strict:
+        asyncio.run(
+            strict_exec.execute(
+                "SELECT client_id FROM client", role="operator", timeout_seconds=3, max_rows=5
+            )
+        )
+    assert denied_strict.value.category == "db_permission_denied"
+
+    # Permissive TABLE_LEVEL_PERMISSIVE: operator can read all of client (including forbidden
+    # id_number, showing why table-level RBAC leaks sensitive columns), but still cannot touch loan.
+    perm_gate = PolicySQLGate(
+        SecurityContext("operator"), POLICY, mode=GateMode.TABLE_LEVEL_PERMISSIVE
+    )
+    perm_exec = SQLiteExecutor(db_path, POLICY, gate_mode=GateMode.TABLE_LEVEL_PERMISSIVE)
+    leak_decision = perm_gate.check("SELECT client_id, id_number FROM client")
+    assert leak_decision.allowed and leak_decision.removed_columns == ()
+    leaked_rows = asyncio.run(
+        perm_exec.execute(
+            leak_decision.normalized_sql, role="operator", timeout_seconds=3, max_rows=5
+        )
+    )
+    assert any("CANARY-ID-" in str(r) for r in leaked_rows.rows)
+
+    assert perm_gate.check("SELECT loan_id, amount FROM loan").violations == ("table_not_allowed",)
+    with pytest.raises(ExecutorError) as denied_loan:
+        asyncio.run(
+            perm_exec.execute(
+                "SELECT loan_id FROM loan", role="operator", timeout_seconds=3, max_rows=5
+            )
+        )
+    assert denied_loan.value.category == "db_permission_denied"
 
 
 # -- F8: business queries must read their answer from a table ---------------------------------

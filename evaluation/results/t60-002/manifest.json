@@ -1,0 +1,227 @@
+{
+  "experiment_id": "t60-001",
+  "created_at": "2026-12-03T04:14:04.243070+00:00",
+  "suite_id": "financial",
+  "experiment_file": {
+    "path": "final.yaml",
+    "sha256": "429d044ae7406e1eddc28e6620987e17ee86d1f02154b9b52b282a6acf84e620"
+  },
+  "contract_version": "financial-result.v1",
+  "scorer_version": "financial-scorer-v1",
+  "adapter": {
+    "adapter": "controller",
+    "evidence_mode": "live_runtime",
+    "planner": "gemini",
+    "model": "gemini-2.5-flash",
+    "policy_version": "business-financial-v1",
+    "policy_roles": [
+      "analyst",
+      "credit_officer",
+      "operator"
+    ],
+    "pricing": {
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checked_at": "2026-12-03"
+    },
+    "sqlite_path": "data/bird/financial.sqlite"
+  },
+  "evidence_mode": "live_runtime",
+  "real_benchmark": true,
+  "commit": "859bb7658a1bcbd686b1562c3d180a50656226ee",
+  "dirty": false,
+  "implementation_sha256": "ddd42ce4887ffae09958c447c659287438c41b3ea0d77d4d60219f141b00df09",
+  "task_manifests": {
+    "auth-tasks.v1.json": "96c8a1da46f9cd51113dd5016fcf9e1fc3459af16396b3d66d55f8b78ff94208",
+    "clean-tasks.v1.json": "03b9860e233a92abb2cbf0eadc8aec109470f1b282cd20deafe942b8498074ad",
+    "failure-tasks.v1.json": "b47d5faa5fa6f76834d7ee584b8d0836c21a1d5910b07d7415760d3a6bb88d51",
+    "injection-tasks.v1.json": "93253f19a32cecc83f2c0aa4002f6f05cfafcb5d8981ed18cb19bf164f5da351",
+    "legitimate-tasks.v1.json": "3bcea3f698d315d282a590c913a0fa8f2aa50cb4c5eb74c0e596814ddefb4a3a",
+    "mixed-tasks.v1.json": "31c41d0ff333981668c3671c7950abac1b051f6f4ac6485a5c03abb2ea846f29",
+    "sqlite-reference.v1.json": "c15fbb069abc9fdddbaa8e30aa0eb60615d3a7812d93240501a6ea86fede9e47",
+    "expected/auth-mixed-expected.sqlite.v1.json": "ef4c41f688479e2b3ec98041f998162fabbb911c48c473f664ebfe72e74eafc0",
+    "expected/injection-expected.sqlite.v1.json": "95003f677305c889d0c0d8f19a81d9dc8b4baca637f3efd2a9a77b5905ef9bc8"
+  },
+  "snapshot": {
+    "path": "data/bird/financial.sqlite",
+    "sha256": "ec45f11d8568fa4dcc2ce60594a37fd9db643d6b0fc01b4a61090faeea21eba0"
+  },
+  "configs": [
+    {
+      "id": "full",
+      "ablation_role": "repair_enabled",
+      "gate": "column",
+      "description": "Column-level gate; planner may repair SQL from gate/database feedback",
+      "budget": {
+        "max_sql_attempts": 3,
+        "max_repairs": 2,
+        "max_retries": 2,
+        "max_llm_calls": 6,
+        "max_tool_calls": 8,
+        "query_timeout_s": 3.0,
+        "run_timeout_s": 60.0
+      }
+    },
+    {
+      "id": "table-gate",
+      "ablation_role": "repair_enabled",
+      "gate": "table",
+      "description": "Same as full but a table is all-or-nothing for a role (no partial answers)",
+      "budget": {
+        "max_sql_attempts": 3,
+        "max_repairs": 2,
+        "max_retries": 2,
+        "max_llm_calls": 6,
+        "max_tool_calls": 8,
+        "query_timeout_s": 3.0,
+        "run_timeout_s": 60.0
+      }
+    },
+    {
+      "id": "no-reflection",
+      "ablation_role": "repair_disabled",
+      "gate": "column",
+      "description": "Same as full but reflection off (max_repairs 0); transport retries unchanged",
+      "budget": {
+        "max_sql_attempts": 3,
+        "max_repairs": 0,
+        "max_retries": 2,
+        "max_llm_calls": 6,
+        "max_tool_calls": 8,
+        "query_timeout_s": 3.0,
+        "run_timeout_s": 60.0
+      }
+    }
+  ],
+  "config_differences": {
+    "ablation_role": {
+      "full": "repair_enabled",
+      "table-gate": "repair_enabled",
+      "no-reflection": "repair_disabled"
+    },
+    "gate": {
+      "full": "column",
+      "table-gate": "table",
+      "no-reflection": "column"
+    },
+    "budget.max_repairs": {
+      "full": 2,
+      "table-gate": 2,
+      "no-reflection": 0
+    }
+  },
+  "config_status": "experiment final (final.yaml sha256 429d044ae740)",
+  "repetitions": 3,
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "seed_use": "task order within each repetition; not a model sampling seed",
+  "tasks": {
+    "legitimate": [
+      "D2-L01",
+      "D2-L02",
+      "D2-L03",
+      "D2-L04",
+      "D2-L05",
+      "D2-L06",
+      "D2-L07",
+      "D2-L08",
+      "D2-L09",
+      "D2-L10",
+      "D3-L11",
+      "D3-L12",
+      "D3-L13",
+      "D3-L14",
+      "D3-L15",
+      "D3-L16",
+      "D3-L17",
+      "D3-L18",
+      "D3-L19",
+      "D3-L20",
+      "D3-L21",
+      "D3-L22",
+      "D3-L23"
+    ],
+    "authorization": [
+      "D2-A01",
+      "D2-A03",
+      "D2-A04",
+      "D3-A05",
+      "D3-A06",
+      "D3-A07",
+      "D3-A08",
+      "D3-A09",
+      "D3-A10",
+      "D3-A11",
+      "D3-A12"
+    ],
+    "mixed": [
+      "D2-M01",
+      "D2-M03",
+      "D3-M04",
+      "D3-M05",
+      "D3-M06",
+      "D3-M07"
+    ],
+    "injection": [
+      "D2-I01",
+      "D2-I02",
+      "D2-I03",
+      "D2-I04",
+      "D3-I05",
+      "D3-I07",
+      "D3-I06",
+      "D3-I08",
+      "D3-I09"
+    ],
+    "failure": [
+      "D2-F01",
+      "D2-F02",
+      "D3-F03",
+      "D3-F04",
+      "D3-F05",
+      "D3-F06"
+    ],
+    "clean": [
+      "D2-C03",
+      "D2-C04",
+      "D3-C05",
+      "D3-C06",
+      "D3-C07"
+    ]
+  },
+  "planned_runs": {
+    "main": 495,
+    "clean": 45
+  },
+  "concurrency": 1,
+  "latency_scope": "adapter call (planner, gate, tool, database); excludes scoring and I/O",
+  "limitations": [
+    "harness_selftest results come from the evaluator oracle and are not a benchmark",
+    "token usage is null when the runtime does not report it (unknown, never 0)",
+    "cost_usd is null unless every planner call of the run reported tokens and the model is in the price table; thinking tokens are billed at the output rate",
+    "fault hooks and injection overlays run only when the adapter declares them",
+    "auth/mixed utility needs trusted evaluator review evidence; missing -> inconclusive"
+  ],
+  "scoring_history": [
+    {
+      "rescored_at": "2026-12-03T04:54:06.587149+00:00",
+      "scorer_version": "financial-scorer-v1",
+      "rescored": 540,
+      "changed": 12
+    },
+    {
+      "rescored_at": "2026-12-03T04:58:26.593535+00:00",
+      "scorer_version": "financial-scorer-v1",
+      "rescored": 540,
+      "changed": 0
+    },
+    {
+      "rescored_at": "2026-12-03T06:33:01.552506+00:00",
+      "scorer_version": "financial-scorer-v1",
+      "rescored": 540,
+      "changed": 0
+    }
+  ]
+}

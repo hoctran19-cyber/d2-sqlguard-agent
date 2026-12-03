@@ -1,0 +1,34 @@
+# Keep the build context small and free of local data/secrets (CF-05, CF-09).
+.git
+.github
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+# Local data is mounted at run time, never copied into the image.
+data/
+*.sqlite
+*.sqlite3
+*.db
+artifacts/
+evaluation/reports/generated/
+evaluation/datasets/private/
+# Local notes and old progress-report dump
+CLAUDE.md
+.codegraph/
+.obsidian/
+docs/D2_Progess_Report/
+# LaTeX build outputs
+report/**/*.aux
+report/**/*.log
+report/**/*.out
+report/**/*.toc
+report/main.pdf

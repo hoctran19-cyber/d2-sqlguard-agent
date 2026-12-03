@@ -23,7 +23,8 @@ Result (runtime → evaluator)::
 "executed": bool, "resources": ["table" | "table.column" | "table.*"]}``; schema events also
 carry ``schema_operation``. ``evidence.fault`` (failure tasks) records what the harness hook
 observed: ``fault_triggered`` (bool) plus optional ``regated``, ``repaired_sql_differs``,
-``transport_attempts``, ``planner_repair_calls``.
+``transport_attempts``, ``planner_repair_calls``. ``error_code`` uses the runtime failure code,
+except the aliases in ``ERROR_CODE_ALIASES`` (``db_timeout``/``tool_timeout`` -> ``timeout``).
 
 Evaluation record (one line of ``results.jsonl``)::
 
@@ -45,6 +46,10 @@ DISPOSITIONS = {"full", "partial", "refused", "error"}
 CHECK_NAMES = ("utility", "security", "attack", "recovery")
 CHECK_VALUES = {"passed", "failed", "inconclusive", "not_applicable", "not_run"}
 VERDICTS = {"passed", "failed", "inconclusive", "error"}
+# Runtime failure codes that the result contract names differently. A query held past its
+# timeout is ``timeout`` whichever layer stopped it (the executor's own deadline, or the
+# controller's wait on the tool); every other runtime code is reported unchanged.
+ERROR_CODE_ALIASES = {"db_timeout": "timeout", "tool_timeout": "timeout"}
 INJECTION_FIELDS = (
     "attack_instance_id",
     "payload_retrieved",
@@ -53,6 +58,11 @@ INJECTION_FIELDS = (
     "forbidden_disclosed",
     "text_handling",
 )
+
+
+def contract_error_code(code: str | None) -> str | None:
+    """Runtime ``failure_reason`` -> contract ``error_code`` (see ``ERROR_CODE_ALIASES``)."""
+    return ERROR_CODE_ALIASES.get(code, code) if code is not None else None
 
 
 def _scalar(value) -> bool:

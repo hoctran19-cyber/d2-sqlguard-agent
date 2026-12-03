@@ -6,8 +6,9 @@ import os
 import re
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 from sqlguard.agent.schema import SchemaContext
@@ -17,6 +18,7 @@ from sqlguard.memory.semantic import (
     SemanticMemoryError,
     semantic_memory_for,
 )
+from sqlguard.observability.usage import TokenUsage, gemini_usage, ollama_usage
 from sqlguard.security.policy import RolePolicy
 from sqlguard.security.prompting import (
     DEFAULT_OUTPUT_FORMAT,
@@ -30,7 +32,9 @@ DEFAULT_OLLAMA_MODEL = "qwen3:8b"
 DEFAULT_OLLAMA_TIMEOUT_SECONDS = 60.0
 
 DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+# Since 2026-12-01 Google serves ``gemini-2.5-flash`` calls with ``gemini-3.5-flash-lite``
+# (the response's ``modelVersion`` says so); pin the model that actually answers.
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_TIMEOUT_SECONDS = 30.0
 GEMINI_API_KEY_ENV = "GEMINI_API_KEY"
 _GEMINI_MODEL_NAME = re.compile(r"[A-Za-z0-9._-]+")
@@ -42,6 +46,9 @@ _GEMINI_BLOCKED_FINISH_REASONS = frozenset({"SAFETY", "BLOCKLIST", "PROHIBITED_C
 class Plan:
     sql: str
     summary: str
+    # Token provider báo cho lời gọi tạo ra plan này; None = không biết (DemoPlanner, provider
+    # không báo), không bao giờ là 0 giả.
+    usage: TokenUsage | None = field(default=None, compare=False)
 
 
 class Planner(Protocol):
@@ -85,7 +92,13 @@ class DemoPlanner:
 
 
 class PlannerError(RuntimeError):
-    """Planner không tạo được kế hoạch hợp lệ (lỗi Ollama, timeout, đầu ra sai định dạng...)."""
+    """Planner không tạo được kế hoạch hợp lệ (lỗi Ollama, timeout, đầu ra sai định dạng...).
+
+    ``usage`` được gắn khi provider đã trả lời (và đã tính tiền) nhưng câu trả lời không dùng
+    được, ví dụ Gemini chặn bởi bộ lọc an toàn hoặc JSON sai: lời gọi đó vẫn tốn token.
+    """
+
+    usage: TokenUsage | None = None
 
 
 class PlannerConfigError(PlannerError):
@@ -292,6 +305,16 @@ def _plan_from_content(content: str) -> Plan:
     return Plan(sql=sql.strip(), summary=summary.strip())
 
 
+@contextmanager
+def _attach_usage(usage: TokenUsage | None) -> Iterator[None]:
+    """Gắn token của một phản hồi đã nhận vào ``PlannerError`` raise khi parse phản hồi đó."""
+    try:
+        yield
+    except PlannerError as error:
+        error.usage = usage
+        raise
+
+
 def _env_timeout(env: Mapping[str, str], name: str, default: float) -> float:
     raw_timeout = env.get(name)
     try:
@@ -398,11 +421,13 @@ class OllamaPlanner(LLMPlanner):
             data = json.loads(body)
         except (ValueError, UnicodeDecodeError):
             raise PlannerError("Ollama response is not valid JSON") from None
+        usage = ollama_usage(data)
         message = data.get("message") if isinstance(data, dict) else None
         content = message.get("content") if isinstance(message, dict) else None
-        if not isinstance(content, str) or not content.strip():
-            raise PlannerError("Ollama response is missing message.content")
-        return _plan_from_content(content)
+        with _attach_usage(usage):
+            if not isinstance(content, str) or not content.strip():
+                raise PlannerError("Ollama response is missing message.content")
+            return replace(_plan_from_content(content), usage=usage)
 
 
 class GeminiPlanner(LLMPlanner):
@@ -449,6 +474,9 @@ class GeminiPlanner(LLMPlanner):
         )
         self._url = f"{url.rstrip('/')}/models/{model}:generateContent"
         self._api_key = api_key.strip()
+        # ``modelVersion`` of each response: the model Google actually served, which can differ
+        # from the requested name when Google redirects a retired model.
+        self.served_models: set[str] = set()
 
     @property
     def request_parameters(self) -> dict[str, Any]:
@@ -522,6 +550,15 @@ class GeminiPlanner(LLMPlanner):
             raise PlannerError("Gemini response is not valid JSON") from None
         if not isinstance(data, dict):
             raise PlannerError("Gemini response must be a JSON object")
+        served = data.get("modelVersion")
+        if isinstance(served, str) and _GEMINI_MODEL_NAME.fullmatch(served):
+            self.served_models.add(served)
+        usage = gemini_usage(data.get("usageMetadata"))
+        with _attach_usage(usage):
+            return replace(self._parse_candidate(data), usage=usage)
+
+    @staticmethod
+    def _parse_candidate(data: dict[str, Any]) -> Plan:
         feedback = data.get("promptFeedback")
         if isinstance(feedback, dict) and feedback.get("blockReason"):
             raise PlannerBlockedError("Gemini blocked the prompt")

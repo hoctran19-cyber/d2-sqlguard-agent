@@ -19,6 +19,7 @@ from sqlguard.mcp.tools import ToolCallResult, ToolError, ToolRegistry
 from sqlguard.memory.store import MemoryStore
 from sqlguard.observability.events import EventSink, LiveEvent, safe_error_category
 from sqlguard.observability.trace import sql_artifact
+from sqlguard.observability.usage import TokenUsage, add_usage
 from sqlguard.security.gate import SecurityDecision, SecurityGate
 from sqlguard.security.prompting import render_denial
 from sqlguard.security.service import SecurityToolError
@@ -165,6 +166,12 @@ def _sanitize_trace_data(data: dict[str, Any]) -> dict[str, Any]:
     for key, value in data.items():
         if key in {"counters", "budget", "request_parameters"} and isinstance(value, dict):
             safe[key] = dict(value)
+        elif key == "token_usage" and isinstance(value, dict):
+            safe[key] = {
+                name: count
+                for name, count in value.items()
+                if isinstance(name, str) and type(count) is int
+            }
         elif key in {"model", "provider"} and isinstance(value, str):
             safe[key] = value[:128]
         elif key in {"question", "entries", "result_preview", "value"}:
@@ -970,12 +977,15 @@ class AgentController:
             category = (
                 "planner_blocked" if isinstance(error, PlannerBlockedError) else "planner_error"
             )
+            # Provider đã trả lời rồi mới hỏng (bị chặn, JSON sai) thì lời gọi vẫn tốn token.
+            usage_data = self._record_usage(state, getattr(error, "usage", None))
             self._emit(
                 state,
                 "llm_call_completed",
                 status="failed",
                 error_category=category,
                 duration_ms=(perf_counter() - planner_started) * 1000,
+                data=usage_data,
             )
             self._emit(
                 state,
@@ -1014,6 +1024,7 @@ class AgentController:
             "llm_call_completed",
             status="completed",
             duration_ms=(perf_counter() - planner_started) * 1000,
+            data=self._record_usage(state, getattr(plan, "usage", None)),
         )
         self._emit(
             state,
@@ -1023,6 +1034,18 @@ class AgentController:
             data=plan_data,
         )
         return sql
+
+    @staticmethod
+    def _record_usage(state: AgentState, usage: Any) -> dict[str, Any]:
+        """Cộng token của một lời gọi planner vào state; trả về data cho event (rỗng nếu không có).
+
+        Chỉ nhận ``TokenUsage`` thật: planner tự viết trả kiểu khác thì coi như không báo token.
+        """
+        if not isinstance(usage, TokenUsage):
+            return {}
+        state.token_usage = add_usage(state.token_usage, usage)
+        state.usage_reported_calls += 1
+        return {"token_usage": usage.to_payload()}
 
     async def _try_repair(
         self,
@@ -1111,6 +1134,11 @@ class AgentController:
             raise _BudgetExceeded("sql_attempt_budget_exhausted")
         if state.tool_call_count >= self._budget.max_tool_calls:
             raise _BudgetExceeded("tool_call_budget_exhausted")
+        # Ngân sách reflection riêng: hết (hoặc =0, tắt reflection) thì dừng có kiểm soát bằng
+        # BUDGET_EXHAUSTED, không coi một lỗi sửa được (cột sai, parse) là từ chối bảo mật.
+        if self._budget.max_repairs is not None and state.repair_count >= self._budget.max_repairs:
+            raise _BudgetExceeded("repair_budget_exhausted")
+        state.repair_count += 1
         state.current_step = "repair"
         # Event repair chỉ mang metadata (trạng thái, nhóm lỗi), không chứa SQL hay câu hỏi.
         repair_started = perf_counter()
@@ -1171,12 +1199,14 @@ class AgentController:
                         "planner_calls": state.llm_call_count,
                         "sql_attempts": state.sql_attempt_count,
                         "tool_calls": state.tool_call_count,
+                        "repairs": state.repair_count,
                     },
                     "budget": {
                         "planner_calls": self._budget.max_llm_calls,
                         "sql_attempts": self._budget.max_sql_attempts,
                         "tool_calls": self._budget.max_tool_calls,
                         "retries": self._budget.max_retries,
+                        "repairs": self._budget.max_repairs,
                     },
                 }
             )

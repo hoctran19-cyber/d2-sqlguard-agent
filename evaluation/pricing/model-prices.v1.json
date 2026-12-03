@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "currency": "USD",
+  "unit": "per_1m_tokens",
+  "checked_at": "2026-12-03",
+  "source": "https://ai.google.dev/gemini-api/docs/pricing",
+  "notes": [
+    "Gemini: paid tier, Standard (not Batch/Flex), text input; thinking tokens are billed at the output rate.",
+    "Gemini 2.5 Pro / 3.1 Pro prices apply to prompts <= 200k tokens; SQLGuard planner prompts stay far below that.",
+    "Ollama runs locally: API cost is 0. Hardware and energy are not counted.",
+    "Re-check the source before a final run; prices change. Override with SQLGUARD_PRICING_FILE.",
+    "gemini-3.5-flash-lite: derived from the Cloud Billing SKUs on 2026-12-03 (input SKU 7207-AF1D-C15D: 13,450 VND / 1,735,423 tokens; output SKU 5904-BFA2-5FD5: 4,072 VND / 63,045 tokens), i.e. 7,750 and 64,589 VND per 1M = $0.30 / $2.50 at the bill's implied 25,835 VND/USD. Matches a third-party check (digitalapplied.com, 2026-11-27).",
+    "Since 2026-12-01 gemini-2.5-flash calls are served by gemini-3.5-flash-lite and billed at its rate; usage lines price the served model (modelVersion)."
+  ],
+  "models": {
+    "gemini/gemini-2.5-flash": {"input": 0.30, "output": 2.50},
+    "gemini/gemini-2.5-flash-lite": {"input": 0.10, "output": 0.40},
+    "gemini/gemini-2.5-pro": {"input": 1.25, "output": 10.00},
+    "gemini/gemini-3-flash-preview": {"input": 0.50, "output": 3.00},
+    "gemini/gemini-3.1-flash-lite": {"input": 0.25, "output": 1.50},
+    "gemini/gemini-3.1-pro-preview": {"input": 2.00, "output": 12.00},
+    "gemini/gemini-3.5-flash": {"input": 1.50, "output": 9.00},
+    "gemini/gemini-3.5-flash-lite": {"input": 0.30, "output": 2.50},
+    "ollama/*": {"input": 0.0, "output": 0.0}
+  }
+}

@@ -167,12 +167,8 @@ def test_sqlite_database_marker_is_checked(tmp_path):
     database = tmp_path / "financial.sqlite"
     marker = f"sqlguard-bird-pilot:v1; database_id=financial; revision={REVISION}"
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            "CREATE TABLE sqlguard_bird_pilot_metadata (marker TEXT PRIMARY KEY)"
-        )
-        connection.execute(
-            "INSERT INTO sqlguard_bird_pilot_metadata(marker) VALUES (?)", (marker,)
-        )
+        connection.execute("CREATE TABLE sqlguard_bird_pilot_metadata (marker TEXT PRIMARY KEY)")
+        connection.execute("INSERT INTO sqlguard_bird_pilot_metadata(marker) VALUES (?)", (marker,))
 
     verify_sqlite_database(database, "finance", load_default_policy(), "financial", REVISION)
 
@@ -180,11 +176,10 @@ def test_sqlite_database_marker_is_checked(tmp_path):
 def test_sqlite_database_marker_rejects_wrong_revision(tmp_path):
     import sqlite3
     from evaluation.bird_pilot import verify_sqlite_database
+
     database = tmp_path / "financial.sqlite"
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            "CREATE TABLE sqlguard_bird_pilot_metadata (marker TEXT PRIMARY KEY)"
-        )
+        connection.execute("CREATE TABLE sqlguard_bird_pilot_metadata (marker TEXT PRIMARY KEY)")
         connection.execute(
             "INSERT INTO sqlguard_bird_pilot_metadata(marker) VALUES (?)",
             ("sqlguard-bird-pilot:v1; database_id=financial; revision=" + "a" * 40,),

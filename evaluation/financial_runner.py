@@ -7,7 +7,7 @@ task-run by category and write one experiment directory.
 Artifacts (``evaluation/reports/generated/<experiment-id>/`` by default, never overwritten)::
 
     manifest.json  results.jsonl  usage.jsonl  clean-pairs.jsonl  traces/
-    summary.csv  summary.json  error-analysis.md
+    summary.csv  summary.json  error-analysis.md  cost-report.md
 
 ``results.jsonl`` holds the main tasks, ``clean-pairs.jsonl`` the clean controls paired with
 the injection run of the same config and repetition. A task that needs a capability the adapter
@@ -39,11 +39,12 @@ from evaluation import financial_auth_mixed as fam
 from evaluation import financial_failure as ff
 from evaluation import financial_injection as fi
 from evaluation import financial_legitimate as fl
+from evaluation.cost import load_price_table, render_cost_report
 from evaluation.financial_adapters import (
     CAP_FAULT_HOOK,
     CAP_INJECTION_OVERLAY,
-    CAP_TABLE_GATE,
     DEFAULT_SQLITE_PATH,
+    GATE_CAPABILITIES,
     AdapterUnavailable,
     ControllerAdapter,
     ReplayAdapter,
@@ -62,7 +63,7 @@ VERDICT_LETTER = {"passed": "P", "failed": "F", "inconclusive": "I", "error": "E
 
 # ------------------------------------------------------------------------------------ planning
 LEVELS = ("t40", "t60")
-GATES = ("column", "table")
+GATES = tuple(GATE_CAPABILITIES)  # column | table | table_permissive | off
 
 
 def level_task_ids(level: str) -> set[str]:
@@ -135,7 +136,19 @@ def load_configs(path: Path = DEFAULT_CONFIGS) -> dict:
     ids = [c.get("id") for c in configs]
     if len(configs) < 2 or len(set(ids)) != len(ids):
         raise ValueError("at least two configs with distinct ids are required")
-    keys = {
+    for config in configs:
+        problems = budget_problems(config)
+        if problems:
+            raise ValueError("; ".join(problems))
+        if config.get("gate", "column") not in GATES:
+            raise ValueError(f"{config.get('id')}: gate must be one of {GATES}")
+    if len(document.get("seeds") or []) < document.get("repetitions", 0):
+        raise ValueError("one seed per repetition is required")
+    return document
+
+
+BUDGET_KEYS = frozenset(
+    {
         "max_sql_attempts",
         "max_retries",
         "max_llm_calls",
@@ -143,14 +156,27 @@ def load_configs(path: Path = DEFAULT_CONFIGS) -> dict:
         "query_timeout_s",
         "run_timeout_s",
     }
-    for config in configs:
-        if set(config.get("budget") or {}) != keys:
-            raise ValueError(f"{config.get('id')}: budget must define {sorted(keys)}")
-        if config.get("gate", "column") not in GATES:
-            raise ValueError(f"{config.get('id')}: gate must be one of {GATES}")
-    if len(document.get("seeds") or []) < document.get("repetitions", 0):
-        raise ValueError("one seed per repetition is required")
-    return document
+)
+# Reflection budget, separate from transport retries (max_retries). Optional so that D2 configs
+# keep their recorded meaning (repair bounded only by max_sql_attempts).
+OPTIONAL_BUDGET_KEYS = frozenset({"max_repairs"})
+
+
+def budget_problems(config: dict) -> list[str]:
+    """Budget shape of one config, and that its repair budget matches its ablation role."""
+    cid = (config or {}).get("id")
+    budget = (config or {}).get("budget") or {}
+    if set(budget) - OPTIONAL_BUDGET_KEYS != BUDGET_KEYS:
+        return [f"{cid}: budget must define {sorted(BUDGET_KEYS)} (optional: max_repairs)"]
+    if "max_repairs" not in budget:
+        return []
+    repairs = budget["max_repairs"]
+    if not isinstance(repairs, int) or isinstance(repairs, bool) or repairs < 0:
+        return [f"{cid}: max_repairs must be an integer >= 0"]
+    # The scorer's repair mode must match what the runtime is allowed to do.
+    if (config.get("ablation_role") == "repair_disabled") != (repairs == 0):
+        return [f"{cid}: max_repairs is 0 if and only if ablation_role is repair_disabled"]
+    return []
 
 
 def config_values(config: dict) -> dict:
@@ -173,7 +199,8 @@ def config_differences(configs: list[dict]) -> dict:
 
 def config_requirements(config: dict) -> frozenset[str]:
     """Adapter capabilities a config needs besides the task's own requirements."""
-    return frozenset({CAP_TABLE_GATE}) if config.get("gate") == "table" else frozenset()
+    capability = GATE_CAPABILITIES.get(config.get("gate", "column"))
+    return frozenset({capability}) if capability else frozenset()
 
 
 # ----------------------------------------------------------------------------------- metadata
@@ -263,6 +290,8 @@ def build_manifest(
         "limitations": [
             "harness_selftest results come from the evaluator oracle and are not a benchmark",
             "token usage is null when the runtime does not report it (unknown, never 0)",
+            "cost_usd is null unless every planner call of the run reported tokens and the "
+            "model is in the price table; thinking tokens are billed at the output rate",
             "fault hooks and injection overlays run only when the adapter declares them",
             "auth/mixed utility needs trusted evaluator review evidence; missing -> inconclusive",
         ],
@@ -700,7 +729,11 @@ def aggregate(manifest: dict, records: list[dict], usage: list[dict]) -> dict:
             return (statistics.fmean(known), len(known)) if known else (None, 0)
 
         tokens = [
-            (u.get("input_tokens") or 0) + (u.get("output_tokens") or 0)
+            u["total_tokens"]
+            if isinstance(u.get("total_tokens"), int)
+            else (u.get("input_tokens") or 0)
+            + (u.get("output_tokens") or 0)
+            + (u.get("thought_tokens") or 0)
             for u in usages
             if u.get("input_tokens") is not None
         ]
@@ -1086,7 +1119,18 @@ def write_reports(output: Path) -> dict:
         writer.writeheader()
         writer.writerows(_summary_row(r) for r in records)
     (output / "error-analysis.md").write_text(render_report(summary), encoding="utf-8")
+    (output / "cost-report.md").write_text(
+        render_cost_report(manifest, usage, records, _price_table_or_none()), encoding="utf-8"
+    )
     return summary
+
+
+def _price_table_or_none():
+    """The price table, or ``None`` if it cannot be read (costs in usage.jsonl still stand)."""
+    try:
+        return load_price_table()
+    except (OSError, ValueError):
+        return None
 
 
 # ------------------------------------------------------------------------------------------ CLI

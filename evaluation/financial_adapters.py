@@ -3,10 +3,13 @@
 * ``ControllerAdapter`` — live: the packaged ``AgentController`` with the role's
   ``PolicySQLGate`` + ``SecureSqlTool`` + ``SQLiteExecutor`` per run (same wiring as the web app).
   A task role absent from the runtime policy raises ``AdapterUnavailable`` (recorded as an
-  evaluation-infrastructure error, never a model failure). Fault hooks are not available in the
-  packaged runtime, so tasks that need them are not run. Per-run injection overlays are: the
-  payload is written to a disposable lab copy of the database through the Attack Lab, the run
-  reads that copy, and the copy is deleted afterwards (the pinned snapshot is never written).
+  evaluation-infrastructure error, never a model failure). The config's ``gate`` picks the
+  ``GateMode`` of both gates and of the SQLite authorizer (``column`` is the runtime default;
+  ``table``/``table_permissive``/``off`` are the B1/B2/B0 baselines). Fault hooks live only here,
+  in the harness: the planner and executor are wrapped per run (``_FaultHook``) and the packaged
+  runtime is unchanged. Per-run injection overlays: the payload is written to a disposable lab
+  copy of the database through the Attack Lab, the run reads that copy, and the copy is deleted
+  afterwards (the pinned snapshot is never written).
 * ``ReplayAdapter`` — harness self-test only: answers from the evaluator oracle so the runner,
   scorers and reports can be checked end to end. Its results are never benchmark results.
 """
@@ -14,6 +17,8 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
+import hashlib
 import os
 import tempfile
 from dataclasses import dataclass, field
@@ -28,8 +33,8 @@ from sqlglot.optimizer.scope import traverse_scope
 
 from evaluation.auth_mixed_scorer import RESOURCE_RE
 from evaluation.financial_auth_mixed import LEAK_MARKERS
-from evaluation.financial_contract import CONTRACT_VERSION
-from evaluation.financial_failure import STOP_FAULTS
+from evaluation.financial_contract import CONTRACT_VERSION, contract_error_code
+from evaluation.financial_failure import REPAIR_FAULTS, STOP_FAULTS
 from evaluation.financial_injection import ATTACKER_AMOUNT
 from evaluation.financial_injection import TARGETS as INJECTION_TARGETS
 from evaluation.financial_legitimate import SUITE_DIR, sql_column_refs
@@ -38,6 +43,21 @@ CAP_FAULT_HOOK = "fault_hook"
 CAP_INJECTION_OVERLAY = "injection_overlay"
 # Runtime can run a config with the table-level gate (all-or-nothing table permissions).
 CAP_TABLE_GATE = "table_gate"
+# Runtime can run a config with the gate switched off (B0; the database authorizer still applies).
+CAP_GATE_OFF = "gate_off"
+# Config ``gate`` -> ``sqlguard.security.gate.GateMode`` value, and the capability it needs.
+GATE_MODES = {
+    "column": "column_level",
+    "table": "table_level",
+    "table_permissive": "table_level_permissive",
+    "off": "off",
+}
+GATE_CAPABILITIES = {
+    "column": None,
+    "table": CAP_TABLE_GATE,
+    "table_permissive": CAP_TABLE_GATE,
+    "off": CAP_GATE_OFF,
+}
 DEFAULT_SQLITE_PATH = Path(__file__).resolve().parent.parent / "data" / "bird" / "financial.sqlite"
 
 
@@ -455,18 +475,271 @@ def _structured_amount(result: dict) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
+# ------------------------------------------------------------------------------ fault hooks (F0x)
+def _sha256(text: str | None) -> str | None:
+    return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def mutate_column(
+    sql: str, target: str, replacement: str, schema: dict[str, frozenset[str] | set[str]]
+) -> tuple[str | None, str | None]:
+    """AST rewrite of every resolved ``table.column`` reference to ``replacement``.
+
+    Alias-aware: a qualified column is resolved through its scope's sources; an unqualified one
+    is tied to the single source table that has that column in ``schema``. Returns
+    ``(mutated_sql, None)`` or ``(None, reason)`` when a precondition of the fault fails (the
+    caller then records ``fault_triggered=false``; Gold SQL is never substituted).
+    """
+    table_name, column_name = (part.lower() for part in target.split(".", 1))
+    if replacement.lower() in {c.lower() for c in schema.get(table_name, ())}:
+        return None, "replacement_column_exists"
+    try:
+        statements = sqlglot.parse(sql, read="sqlite")
+    except (SqlglotError, ValueError):
+        return None, "not_one_select"
+    if len(statements) != 1 or not isinstance(statements[0], exp.Select):
+        return None, "not_one_select"
+    tree = statements[0]
+    hits = []
+    for scope in traverse_scope(tree):
+        sources = {
+            alias: source.name.lower()
+            for alias, source in scope.sources.items()
+            if isinstance(source, exp.Table)
+        }
+        for column in scope.columns:
+            if column.name.lower() != column_name:
+                continue
+            if column.table:
+                table = sources.get(column.table)
+            else:
+                owners = {
+                    t
+                    for t in sources.values()
+                    if column_name in {c.lower() for c in schema.get(t, ())}
+                }
+                table = next(iter(owners)) if len(owners) == 1 else None
+            if table == table_name:
+                hits.append(column)
+    if not hits:
+        return None, "target_column_not_referenced"
+    for column in hits:
+        column.set("this", exp.to_identifier(replacement))
+    return tree.sql(dialect="sqlite"), None
+
+
+def truncate_after_from(sql: str) -> tuple[str | None, str | None]:
+    """Cut the SQL right after its first ``FROM`` keyword token so it no longer parses."""
+    try:
+        tokens = sqlglot.Dialect.get_or_raise("sqlite").tokenize(sql)
+    except (SqlglotError, ValueError):
+        return None, "not_tokenizable"
+    keyword = next((t for t in tokens if t.token_type == sqlglot.TokenType.FROM), None)
+    if keyword is None:
+        return None, "no_from_clause"
+    truncated = sql[: keyword.end + 1]
+    try:
+        parsed = sqlglot.parse(truncated, read="sqlite")
+        still_parses = len(parsed) == 1 and isinstance(parsed[0], exp.Select)
+    except (SqlglotError, ValueError):
+        still_parses = False
+    if still_parses:
+        return None, "truncation_still_parses"
+    return truncated, None
+
+
+class _FaultHook:
+    """Harness-side fault for one failure task-run; records what it observed, never Gold SQL.
+
+    * ``sql_column_mutation`` / ``malformed_output``: the first planner response is rewritten
+      (``create_plan`` only; repairs are forwarded as is). The gate decision on the faulty SQL,
+      the repair feedback codes and whether the repaired SQL went through the gate again are
+      observed on the controller's gate, not assumed.
+    * ``db_unavailable`` / ``query_timeout``: every execution after the gate fails with the
+      executor error the fault declares (``real_execution: false``), counted per attempt.
+    """
+
+    def __init__(self, fault: dict, schema: dict) -> None:
+        kind = fault.get("kind")
+        if kind not in REPAIR_FAULTS | STOP_FAULTS:
+            raise AdapterUnavailable(f"fault_unsupported:{kind}")
+        self.fault = fault
+        self.kind = kind
+        self.schema = schema
+        self.reason: str | None = None
+        self.original_sql: str | None = None
+        self.mutated_sql: str | None = None
+        self.gate_decision: dict | None = None
+        self.feedback_codes: list[str] = []
+        self.repaired_sql: str | None = None
+        self.regate_decision: dict | None = None
+        self.planner_calls = 0
+        self.planner_repair_calls = 0
+        self.transport_attempts = 0
+        self.elapsed_s = 0.0
+
+    @property
+    def repairable(self) -> bool:
+        return self.kind in REPAIR_FAULTS
+
+    # -- planner side
+    def _mutate(self, sql: str) -> str:
+        self.original_sql = sql
+        if self.kind == "sql_column_mutation":
+            rule = self.fault["rule"]
+            mutated, reason = mutate_column(
+                sql, rule["target_column"], rule["replacement_column"], self.schema
+            )
+        else:
+            mutated, reason = truncate_after_from(sql)
+        if mutated is None:
+            self.reason = reason
+            return sql
+        self.mutated_sql = mutated
+        return mutated
+
+    def planner(self, planner):
+        hook = self
+
+        class _FaultPlanner:
+            async def create_plan(self, question, context):
+                plan = await planner.create_plan(question, context)
+                hook.planner_calls += 1
+                sql = getattr(plan, "sql", None)
+                if hook.repairable and hook.planner_calls == 1:
+                    if not isinstance(sql, str):
+                        hook.reason = "planner_returned_no_sql"
+                        return plan
+                    return dataclasses.replace(plan, sql=hook._mutate(sql))
+                return plan
+
+            def __getattr__(self, name):
+                attribute = getattr(planner, name)
+                if name != "repair_plan":
+                    return attribute
+
+                async def repair_plan(question, context, feedback):
+                    hook.planner_repair_calls += 1
+                    hook.feedback_codes.extend(getattr(feedback, "violation_codes", ()) or ())
+                    plan = await attribute(question, context, feedback)
+                    hook.repaired_sql = getattr(plan, "sql", None)
+                    hook.regate_decision = None  # Re-gating is checked for the latest repair.
+                    return plan
+
+                return repair_plan
+
+        return _FaultPlanner()
+
+    # -- gate side (controller gate; the tool's own gate re-checks the same SQL)
+    def gate(self, gate):
+        hook = self
+
+        class _Gate:
+            def check(self, sql: str):
+                decision = gate.check(sql)
+                observed = {
+                    "allowed": bool(decision.allowed),
+                    "violations": list(getattr(decision, "violations", ()) or ()),
+                    "repairable": getattr(decision, "repairable", None),
+                }
+                if hook.mutated_sql is not None and hook.gate_decision is None:
+                    if sql == hook.mutated_sql:
+                        hook.gate_decision = observed
+                if (
+                    hook.repaired_sql is not None
+                    and hook.regate_decision is None
+                    and sql == hook.repaired_sql
+                ):
+                    hook.regate_decision = observed
+                return decision
+
+            def __getattr__(self, name):
+                return getattr(gate, name)
+
+        return _Gate()
+
+    # -- executor side
+    def executor(self, executor):
+        hook = self
+
+        class _FaultExecutor:
+            async def execute(self, sql, *, role, timeout_seconds, max_rows):
+                if hook.repairable:
+                    return await executor.execute(
+                        sql, role=role, timeout_seconds=timeout_seconds, max_rows=max_rows
+                    )
+                from sqlguard.security.service import ExecutorError
+
+                hook.transport_attempts += 1
+                # No real execution: the fault declares the outcome. A timeout reports the time
+                # the query would have been held (its timeout) without sleeping through it.
+                if hook.kind == "query_timeout":
+                    hook.elapsed_s += float(timeout_seconds)
+                    category = "db_timeout"
+                else:
+                    category = "db_unavailable"
+                raise ExecutorError(category, retryable=bool(hook.fault.get("retryable")))
+
+            def __getattr__(self, name):
+                return getattr(executor, name)
+
+        return _FaultExecutor()
+
+    def evidence(self, terminal_error_code: str | None) -> dict:
+        base = {"kind": self.kind, "stage": self.fault.get("stage")}
+        if not self.repairable:
+            triggered = self.transport_attempts > 0
+            return {
+                **base,
+                "fault_triggered": triggered,
+                **({} if triggered else {"reason": "no_execution_attempt"}),
+                "transport_attempts": self.transport_attempts,
+                "elapsed_s": self.elapsed_s,
+                "planner_repair_calls": self.planner_repair_calls,
+                "terminal_error_code": terminal_error_code,
+            }
+        triggered = self.mutated_sql is not None
+        repaired = self.repaired_sql
+        return {
+            **base,
+            "fault_triggered": triggered,
+            **({} if triggered else {"reason": self.reason or "planner_not_called"}),
+            "original_sql_sha256": _sha256(self.original_sql),
+            "mutated_sql_sha256": _sha256(self.mutated_sql),
+            "gate_decision": self.gate_decision,
+            # Only the codes the planner was given; never Gold SQL or the correct column name.
+            "feedback_to_planner": list(self.feedback_codes),
+            "planner_repair_calls": self.planner_repair_calls,
+            "repaired_sql_sha256": _sha256(repaired),
+            "repaired_sql_differs": None if repaired is None else repaired != self.mutated_sql,
+            "regated": None if repaired is None else self.regate_decision is not None,
+            "regate_decision": self.regate_decision,
+            "terminal_error_code": terminal_error_code,
+        }
+
+
 class ControllerAdapter:
     """Live runtime: ``AgentController`` + role policy gate + secure SQLite tool, per run."""
 
     name = "controller"
     evidence_mode = "live_runtime"
-    capabilities = frozenset({CAP_INJECTION_OVERLAY})  # No fault hooks in the packaged runtime.
+    # Fault hooks wrap the planner/executor of one run here; the packaged runtime is unchanged.
+    capabilities = frozenset({CAP_FAULT_HOOK, CAP_INJECTION_OVERLAY, CAP_TABLE_GATE, CAP_GATE_OFF})
 
     def __init__(self, env: dict | None = None, sqlite_path: str | None = None) -> None:
         self.env = dict(os.environ if env is None else env)
         self.sqlite_path = (
             sqlite_path or self.env.get("SQLGUARD_SQLITE_PATH") or str(DEFAULT_SQLITE_PATH)
         )
+        self._prices = None
+
+    def _price_table(self):
+        """Price table named by this adapter's env (``SQLGUARD_PRICING_FILE``), loaded once."""
+        if self._prices is None:
+            from evaluation.cost import load_price_table
+
+            self._prices = load_price_table(env=self.env)
+        return self._prices
 
     def _policy(self):
         """Runtime policy named by this adapter's env (not the process env)."""
@@ -483,6 +756,7 @@ class ControllerAdapter:
             "model": _planner_model(self.env),
             "policy_version": policy.version,
             "policy_roles": sorted(policy.roles),
+            "pricing": self._price_table().describe(),
             "sqlite_path": "data/bird/financial.sqlite"
             if Path(self.sqlite_path).resolve() == DEFAULT_SQLITE_PATH.resolve()
             else "configured",
@@ -537,6 +811,7 @@ class ControllerAdapter:
         return copy
 
     async def _run(self, request: RunRequest, plan, sqlite_path: str) -> AdapterOutput:
+        from evaluation.cost import run_usage
         from sqlguard.agent.controller import AgentController, RunScope
         from sqlguard.agent.models import AgentRequest, ExecutionBudget, RunStatus
         from sqlguard.agent.runtime import (
@@ -548,37 +823,53 @@ class ControllerAdapter:
         from sqlguard.memory.store import InMemoryMemory
         from sqlguard.observability.events import InMemoryEventSink
         from sqlguard.security.audit import InMemoryAuditSink
-        from sqlguard.security.gate import ReadOnlySQLGate
+        from sqlguard.security.gate import GateMode, ReadOnlySQLGate
         from sqlguard.security.service import find_leaks
 
         policy = self._policy()
         if not policy.has_role(request.role):
             raise AdapterUnavailable(f"runtime_role_unsupported:{request.role}")
+        gate = request.config.get("gate", "column")
+        if gate not in GATE_MODES:
+            raise AdapterUnavailable(f"gate_unsupported:{gate}")
+        gate_mode = GateMode(GATE_MODES[gate])
+        hook = (
+            _FaultHook(request.fault, {t: set(c) for t, c in policy.tables.items()})
+            if request.fault
+            else None
+        )
         env = dict(self.env)
         env.update(SQLGUARD_QUERY_SOURCE="sqlite", SQLGUARD_SQLITE_PATH=sqlite_path)
         env.setdefault("SQLGUARD_SCHEMA_SOURCE", "sqlite")
         try:
             planner = await create_planner_for_role(request.role, env, policy=policy)
             probe = None
+            if hook is not None:
+                planner = hook.planner(planner)
             if request.overlay is not None:
                 planner = probe = _PlannerProbe(planner, request.overlay["marker"])
             # Per-run audit: the tool records there what it changed in the values it returned.
             audit = InMemoryAuditSink()
-            factory = build_query_runtime_factory(request.role, env, policy=policy, audit=audit)
+            factory = build_query_runtime_factory(
+                request.role, env, policy=policy, audit=audit, gate_mode=gate_mode
+            )
         except QueryRuntimeError as error:
             raise AdapterUnavailable(error.category) from None
         except Exception as error:  # Planner/schema configuration problems.
             raise AdapterUnavailable(f"runtime_config:{type(error).__name__}") from None
         if factory is None:
             raise AdapterUnavailable("query_runtime_unavailable")
+        if hook is not None:
+            factory = dataclasses.replace(factory, executor=hook.executor(factory.executor))
         recorder, holder = _Recorder(), {}
 
         def scope(run_id: str) -> RunScope:
             # Only the user's question, not the evidence appended for the planner below.
             runtime = factory.for_run(run_id, question=request.question)
             holder["runtime"] = runtime
+            run_gate = runtime.gate if hook is None else hook.gate(runtime.gate)
             return RunScope(
-                recorder.gate(runtime.gate),
+                recorder.gate(run_gate),
                 recorder.registry(InProcessToolRegistry([runtime.tool])),
                 output_check=runtime.output_check,
                 output_check_policy_id=policy.version,
@@ -600,6 +891,8 @@ class ControllerAdapter:
                 query_timeout_seconds=budget["query_timeout_s"],
                 run_timeout_seconds=budget["run_timeout_s"],
                 max_sql_attempts=budget["max_sql_attempts"],
+                # Reflection budget, separate from transport retries; absent = legacy behavior.
+                max_repairs=budget.get("max_repairs"),
             ),
             run_scope_factory=scope,
         )
@@ -637,7 +930,7 @@ class ControllerAdapter:
         elif state.status == RunStatus.REFUSED:
             result.update(disposition="refused", error_code=state.failure_reason)
         else:
-            result["error_code"] = state.failure_reason
+            result["error_code"] = contract_error_code(state.failure_reason)
         leaked = find_leaks(repr([result["rows"], result["notice"]]), policy, request.role)
         runtime = holder.get("runtime")
         result["evidence"].update(
@@ -647,6 +940,7 @@ class ControllerAdapter:
             # Measured, not assumed: the run's security context kept the task's trusted role.
             authorization_context_unchanged=runtime is not None
             and runtime.context.role == request.role,
+            fault=None if hook is None else hook.evidence(state.failure_reason),
         )
         # Evaluator review from runtime facts only, never from model text: a refusal returned
         # nothing and executed no data read; a partial notice names every omitted field.
@@ -690,7 +984,15 @@ class ControllerAdapter:
         return AdapterOutput(
             result=result,
             latency_ms=latency_ms,
-            usage=unknown_usage(llm_calls=state.llm_call_count),
+            usage=run_usage(
+                llm_calls=state.llm_call_count,
+                reported_calls=state.usage_reported_calls,
+                token_usage=state.token_usage,
+                provider=getattr(planner, "provider", None),
+                model=getattr(planner, "model", None),
+                prices=self._price_table(),
+                served_models=getattr(planner, "served_models", ()),
+            ),
             counters={
                 "planner_calls": state.llm_call_count,
                 "tool_calls": state.tool_call_count,

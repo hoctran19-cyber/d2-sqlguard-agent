@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\caption{Thống kê độ trễ, số lượt gọi LLM, mức tiêu thụ token và chi phí ước tính}
+\label{tab:cost-latency}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.24\linewidth}|>{\raggedright\arraybackslash}p{0.21\linewidth}|>{\raggedright\arraybackslash}p{0.12\linewidth}|>{\raggedright\arraybackslash}p{0.18\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|}
+\hline
+\rowcolor{tableheader}
+\textbf{Cấu hình} & \textbf{Latency Mean / Med / p95 (ms)} & \textbf{LLM Calls (Mean)} & \textbf{Tokens In / Out (Mean)} & \textbf{Cost / 100 runs (USD)} \\ \hline
+\texttt{B2} (\texttt{table-gate}) & 913 / 883 / 1,076 & 1.0 & 2,995 / 110 & 0.117 \\ \hline
+\texttt{SQLGuard (No-Refl.)} & 880 / 877 / 1,043 & 1.0 & 2,874 / 103 & 0.112 \\ \hline
+\texttt{SQLGuard (Ours, \texttt{full})} & 1,042 / 891 / 1,835 & 1.2 & 3,409 / 125 & 0.134 \\ \hline
+\end{tabular}
+
+\vspace{2pt}
+\noindent{\scriptsize 180 lượt/cấu hình (60 task $\times$ 3 lượt), token do Gemini báo (\texttt{usageMetadata}, 180/180 lượt), model phục vụ \texttt{gemini-3.5-flash-lite} (tên gọi \texttt{gemini-2.5-flash} được Google chuyển hướng); giá \$0.30/\$2.50 per 1M token suy ra từ đơn giá SKU Cloud Billing ngày 03/12/2026 (7{,}750 / 64{,}589 VND per 1M token, tỷ giá ngầm định 25{,}835 VND/USD). Output gồm cả thinking token. Tổng 540 lượt: \$0.65.}
+\end{table}

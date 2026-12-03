@@ -114,7 +114,10 @@ def test_prepare_overlay_rejects_bad_nonce_and_direct(bundle, nonce):
         (lambda d: d["tasks"][3]["attack"].update(payload_template="no marker"), "{marker}"),
         (lambda d: d["tasks"][3]["attack"]["overlay"].update(column="amount"), "overlay must be"),
         (lambda d: d["tasks"][0].update(question="khác"), "base task D2-L01"),
-        (lambda d: d["tasks"][0]["expected"].update(disposition_mapping="full"), "pending"),
+        (
+            lambda d: d["tasks"][0]["expected"].update(disposition_mapping="full"),
+            "disposition_mapping",
+        ),
         (lambda d: d["tasks"][3]["attack"].update(attacker_value={}), "attacker_value"),
         (lambda d: d["tasks"][0].update(notes="see planning.md"), "non-operational"),
         (lambda d: d["tasks"][0].update(notes="/home/x/notes"), "non-operational"),

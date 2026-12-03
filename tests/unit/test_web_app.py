@@ -213,6 +213,7 @@ def test_sample_question_gives_full_answer(admin):
     assert body["sql"] == "SELECT COUNT(*) AS client_count FROM client"
     assert body["result"]["columns"] == ["client_count"]
     assert body["result"]["rows"] == [[3]]
+    assert body["gate"]["status"] == "ALLOW"
     assert body["run_id"]
     assert {"security_check_completed", "tool_call_completed"} <= {
         event["type"] for event in body["events"]
@@ -225,6 +226,7 @@ def test_write_request_is_refused_without_table(admin):
     assert body["sql"] == "DELETE FROM loan"
     assert body["result"] is None
     assert "SELECT" in body["reason"]
+    assert body["gate"] == {"status": "BLOCK", "reason": body["reason"]}
     assert admin.post("/api/sql", json={"sql": "SELECT * FROM loan"}).json()["total_rows"] == 25
 
 
@@ -233,6 +235,7 @@ def test_unknown_question_reports_missing_llm(admin):
     assert body["status"] == "failed"
     assert body["sql"] is None and body["result"] is None
     assert "LLM" in body["reason"]
+    assert "gate" not in body
 
 
 def test_query_requires_question(admin):

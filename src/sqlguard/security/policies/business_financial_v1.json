@@ -368,6 +368,10 @@
     "order": {
       "key": "order_id",
       "column": "note"
+    },
+    "trans": {
+      "key": "trans_id",
+      "column": "k_symbol"
     }
   },
   "descriptions": {

@@ -541,19 +541,14 @@ def verify_sqlite_database(
             connection.execute("PRAGMA query_only = ON")
             tables = {
                 row[0]
-                for row in connection.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                )
+                for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
             }
             marker_table = "sqlguard_bird_pilot_metadata"
             if marker_table not in tables or marker_table in policy.tables:
                 raise PilotInputError(
                     "SQLite database must contain a metadata table excluded from the role policy."
                 )
-            columns = {
-                row[1]
-                for row in connection.execute(f'PRAGMA table_info("{marker_table}")')
-            }
+            columns = {row[1] for row in connection.execute(f'PRAGMA table_info("{marker_table}")')}
             if columns != {"marker"}:
                 raise PilotInputError(
                     "SQLite BIRD metadata table must contain only a marker column."
@@ -778,9 +773,7 @@ def run_pilot(
                 "check the BIRD database and grants."
             ) from None
     else:
-        verify_sqlite_database(
-            database_locator, role, policy, expected_database_id, revision
-        )
+        verify_sqlite_database(database_locator, role, policy, expected_database_id, revision)
         try:
             schema_adapter = SQLiteSchemaAdapter.from_env(policy=policy, env=env)
             schema = schema_adapter.load_sync(role)

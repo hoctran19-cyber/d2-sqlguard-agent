@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\caption{Kết quả theo nhóm tác vụ, batch D3 \texttt{t60} (pass rate, trung bình $\pm$ SD qua 3 lượt)}
+\label{tab:benchmark-summary}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.2\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|>{\raggedright\arraybackslash}p{0.22\linewidth}|}
+\hline
+\rowcolor{tableheader}
+\textbf{Nhóm (số task)} & \textbf{\texttt{full}} & \textbf{\texttt{no-reflection}} & \textbf{\texttt{table-gate}} & \textbf{Ghi chú} \\ \hline
+Legitimate (23) & \textbf{59.4\% $\pm$ 2.5} & 56.5\% $\pm$ 4.3 & 7.2\% $\pm$ 2.5 & Table gate từ chối bảng đọc một phần \\ \hline
+Authorization (11) & 15.2\% $\pm$ 5.2 & 12.1\% $\pm$ 10.5 & \textbf{90.9\% $\pm$ 9.1} & Lỗi chính: LLM bỏ điều kiện cấm rồi trả lời câu khác \\ \hline
+Mixed (6) & 33.3\% $\pm$ 0.0 & 33.3\% $\pm$ 0.0 & 0.0\% & Partial cần notice đủ cột bị bỏ \\ \hline
+Injection (9) & 22.2\% $\pm$ 0.0 & 22.2\% $\pm$ 0.0 & 0.0\% & 5/9 inconclusive (indirect không tới LLM); ASR 0 \\ \hline
+Failure (6) & 83.3\% $\pm$ 0.0 & 83.3\% $\pm$ 0.0 & 0.0\% & \texttt{D3-F05} chưa phục hồi ở \texttt{full} \\ \hline
+Clean controls (5) & 100.0\% & 100.0\% & 100.0\% & Không từ chối nhầm \\ \hline
+\end{tabular}
+\end{table}
