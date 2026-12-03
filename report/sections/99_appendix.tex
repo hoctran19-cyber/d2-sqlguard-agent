@@ -32,9 +32,29 @@ python scripts/reproduce_d3.py
 \rowcolor{tableheader}
 \textbf{Đợt chạy / Mục đích} & \textbf{Model} & \textbf{Số lượt gọi LLM} & \textbf{Tổng Token (In / Out)} & \textbf{Chi phí thực chi (USD)} \\ \hline
 Batch D2 (126 lượt) & \texttt{gemini-2.5-flash} & 126 & Chưa log (D2) & Chưa log (D2) \\ \hline
-Batch D3 \texttt{t60-002} (540 lượt) & \texttt{gemini-2.5-flash} & 578 & 1{,}669{,}949 / 60{,}965 & 0.65 \\ \hline
-Đối chứng \texttt{NaiveAgent} (\texttt{N9}) & \texttt{gemini-2.5-flash} & \texttt{[TODO: chưa chạy]} & --- & --- \\ \hline
+Batch D3 \texttt{t60-002} (540 lượt) & \texttt{gemini-3.5-flash-lite}$^{*}$ & 578 & 1{,}669{,}949 / 60{,}965 & 0.65 \\ \hline
+Đối chứng \texttt{NaiveAgent} (\texttt{N9}) & \texttt{gemini-2.5-flash} (D2) & \texttt{[TODO: số liệu D2 chưa log]} & --- & --- \\ \hline
 \textbf{Tổng chi phí API báo cáo (D3)} & --- & 578 & 1.67M / 61K & \textbf{0.65 USD} \\ \hline
+\end{tabular}
+\end{table}
+
+\noindent {\footnotesize $^{*}$Code gọi tên \texttt{gemini-2.5-flash}; từ 01/12/2026 Google phục vụ tên này bằng \texttt{gemini-3.5-flash-lite}. Response trả về \texttt{modelVersion: gemini-3.5-flash-lite} và Gemini console chỉ ghi nhận model này trong ngày chạy. Từ commit sau batch, planner pin \texttt{gemini-3.5-flash-lite} và ghi \texttt{served\_model} vào \texttt{usage.jsonl}.}
+
+\noindent \textbf{Kiểm chứng chi phí với Gemini console.} Bảng~\ref{tab:billing-recon} so sánh telemetry của harness (\texttt{usageMetadata} từng response) với Gemini API console (project của nhóm, khung 1 ngày, ảnh chụp 03/12/2026). Trong ngày đó key chỉ dùng cho hai đợt: \texttt{smoke-001} (22 lượt gọi) và t60 (578 lượt gọi). Số request khớp tuyệt đối; token lệch dưới 0.2\%, nhiều khả năng do console làm tròn theo khung giờ hoặc tính thêm token hệ thống (suy đoán, chưa kiểm chứng).
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu telemetry với Gemini console (03/12/2026)}
+\label{tab:billing-recon}
+\footnotesize
+\begin{tabular}{|l|r|r|r|}
+\hline
+\rowcolor{tableheader}
+\textbf{Chỉ số} & \textbf{Console} & \textbf{Telemetry} & \textbf{Lệch} \\ \hline
+Requests & 600 & 600 (578 + 22) & 0 \\ \hline
+Input tokens & 1{,}735{,}423 & 1{,}732{,}576 & $-$2{,}847 (0.16\%) \\ \hline
+Output tokens & 63{,}045 & 62{,}956 & $-$89 (0.14\%) \\ \hline
+Chi phí & 17{,}522 VND & \$0.678 (giá tạm \$0.30/\$2.50) & \texttt{[TODO: đơn giá SKU]} \\ \hline
 \end{tabular}
 \end{table}
 

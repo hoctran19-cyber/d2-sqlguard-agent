@@ -216,6 +216,12 @@
       "scorer_version": "financial-scorer-v1",
       "rescored": 540,
       "changed": 0
+    },
+    {
+      "rescored_at": "2026-12-03T06:33:01.552506+00:00",
+      "scorer_version": "financial-scorer-v1",
+      "rescored": 540,
+      "changed": 0
     }
   ]
 }

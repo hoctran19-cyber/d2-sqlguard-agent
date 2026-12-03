@@ -991,6 +991,7 @@ class ControllerAdapter:
                 provider=getattr(planner, "provider", None),
                 model=getattr(planner, "model", None),
                 prices=self._price_table(),
+                served_models=getattr(planner, "served_models", ()),
             ),
             counters={
                 "planner_calls": state.llm_call_count,

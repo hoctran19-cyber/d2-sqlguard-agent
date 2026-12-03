@@ -155,3 +155,23 @@ def test_summarize_and_render_cost_report():
 def test_render_cost_report_without_runs():
     report = render_cost_report({"experiment_id": "e", "adapter": {}}, [], [], None)
     assert "No runs reached the runtime." in report
+
+
+def test_usage_prices_the_served_model_not_the_requested_one():
+    tokens = TokenUsage(input_tokens=1_000_000, output_tokens=0, thought_tokens=0, total_tokens=1)
+    kwargs = dict(
+        llm_calls=1, reported_calls=1, token_usage=tokens, provider="gemini", prices=PRICES
+    )
+    usage = run_usage(model="gemini-2.5-pro", served_models={"gemini-3.5-flash-lite"}, **kwargs)
+    assert usage["model"] == "gemini-2.5-pro"
+    assert usage["served_model"] == "gemini-3.5-flash-lite"
+    assert usage["price_ref"] == "gemini/gemini-3.5-flash-lite"
+    assert usage["cost_usd"] == pytest.approx(0.30)
+    # Two served models in one run: no single billed price, so cost stays unknown.
+    mixed = run_usage(
+        model="m", served_models={"gemini-3.5-flash-lite", "gemini-3.5-flash"}, **kwargs
+    )
+    assert mixed["served_model"] == ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    assert mixed["cost_usd"] is None
+    # No modelVersion reported: legacy behaviour, price the requested model.
+    assert run_usage(model="gemini-2.5-flash", **kwargs)["price_ref"] == "gemini/gemini-2.5-flash"

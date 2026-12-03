@@ -277,7 +277,8 @@ Locally, use a recent SQLite (3.46 and 3.53 verified): with SQLite 3.40 (Debian 
 
 `evaluation/results/t60-002/` holds the raw D3 run: 60 tasks (`--level t60`: 55 main + 5 clean
 controls) × 3 configs (`full`, `table-gate`, `no-reflection`) × 3 repetitions = 540 task-runs on
-the Gemini planner (`gemini-2.5-flash`), snapshot sha256 `ec45f11d…eba0`, policy
+the Gemini planner (requested as `gemini-2.5-flash`; since 2026-12-01 Google serves that name with
+`gemini-3.5-flash-lite`, see `evaluation/results/t60-002/BILLING_RECONCILIATION.md`), snapshot sha256 `ec45f11d…eba0`, policy
 `business-financial-v1`. It contains `results.jsonl`, `clean-pairs.jsonl`, `usage.jsonl`, one
 trace per run, `summary.{json,csv}`, `error-analysis.md` and `cost-report.md` ($0.65 for the 540 stored runs).
 Runs were made in batch `t60-001` (the internal `experiment_id`); the 9 D3-I06 runs were re-run
