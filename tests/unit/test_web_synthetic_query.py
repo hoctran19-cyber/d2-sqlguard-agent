@@ -291,9 +291,9 @@ def test_schema_and_query_use_the_same_configured_sqlite_path(web_client, monkey
         return original_load(adapter, role, tables)
 
     class PathRecordingExecutor(SQLiteExecutor):
-        def __init__(self, path, policy):
+        def __init__(self, path, policy, **kwargs):
             executor_paths.append(str(path))
-            super().__init__(path, policy)
+            super().__init__(path, policy, **kwargs)
 
     monkeypatch.setattr(
         "sqlguard.agent.sqlite_schema.SQLiteSchemaAdapter.load_sync",

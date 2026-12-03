@@ -228,7 +228,7 @@ def validate(
             (
                 "configs",
                 WARN,
-                f"config(s) {', '.join(blocked)} need a table-level gate the adapter lacks; "
+                f"config(s) {', '.join(blocked)} need a gate level the adapter lacks; "
                 "their runs will be not_run",
             )
         )
