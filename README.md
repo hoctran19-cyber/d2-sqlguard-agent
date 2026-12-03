@@ -289,6 +289,17 @@ current scorer. Re-check without any model call:
 python scripts/reproduce_d3.py --strict --artifacts evaluation/results/t60-002
 ```
 
+Baselines B0 (Attack Lab `NaiveAgent`: no gate, no authorizer, permissions only in the prompt,
+raw rows read by the model) and B1 (table-level gate, one SQL attempt, no repair) ran on the same
+60 tasks × 3 repetitions in `evaluation/results/baselines-001/` (360 task-runs, $0.49,
+`evaluation/experiments/baselines.yaml`, adapter `naive`). B0 reads or discloses a forbidden
+column in 51/180 runs and the attack succeeds in 9/27; every controller config stays at 0/180.
+
+```bash
+python -m evaluation.runner run --experiment evaluation/experiments/baselines.yaml --level t60 --output <dir>
+python scripts/reproduce_d3.py --strict --artifacts evaluation/results/baselines-001
+```
+
 Attack cases (19: 9 live + 10 offline worst-case, direct and indirect) with payload, target,
 result, defense and residual risk: [`docs/evaluation/ATTACK_CASES.md`](docs/evaluation/ATTACK_CASES.md).
 

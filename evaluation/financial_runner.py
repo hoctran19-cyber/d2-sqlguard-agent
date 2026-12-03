@@ -162,6 +162,12 @@ BUDGET_KEYS = frozenset(
 OPTIONAL_BUDGET_KEYS = frozenset({"max_repairs"})
 
 
+def adapter_capabilities(adapter, config: dict) -> frozenset:
+    """What ``adapter`` can do for ``config`` (an adapter may run some configs differently)."""
+    per_config = getattr(adapter, "capabilities_for", None)
+    return frozenset(per_config(config)) if per_config else frozenset(adapter.capabilities)
+
+
 def budget_problems(config: dict) -> list[str]:
     """Budget shape of one config, and that its repair budget matches its ablation role."""
     cid = (config or {}).get("id")
@@ -346,7 +352,7 @@ async def run_one(adapter, plan, config, repetition, run_id) -> tuple[dict, dict
         "repetition": repetition,
         "evidence_mode": adapter.evidence_mode,
     }
-    missing = (plan.requires | config_requirements(config)) - adapter.capabilities
+    missing = (plan.requires | config_requirements(config)) - adapter_capabilities(adapter, config)
     if missing:
         record = _not_run_record(plan, config, repetition, run_id, missing)
         trace["outcome"] = "not_run"

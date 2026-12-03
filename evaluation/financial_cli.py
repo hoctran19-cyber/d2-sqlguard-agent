@@ -75,8 +75,8 @@ def load_experiment(path: Path) -> dict:
     elif len(document.get("seeds") or []) < repetitions:
         problems.append("one seed per repetition is required")
     runtime = document.get("runtime") or {}
-    if runtime.get("adapter") not in {"controller", "replay"}:
-        problems.append("runtime.adapter must be controller or replay")
+    if runtime.get("adapter") not in {"controller", "naive", "replay"}:
+        problems.append("runtime.adapter must be controller, naive or replay")
     snapshot = document.get("snapshot") or {}
     if not snapshot.get("path") or not snapshot.get("sha256"):
         problems.append("snapshot.path and snapshot.sha256 are required")
@@ -115,6 +115,10 @@ def build_adapter(experiment: dict, override: str | None = None):
     kind = override or experiment["runtime"]["adapter"]
     if kind == "replay":
         return ReplayAdapter()
+    if kind == "naive":
+        from evaluation.financial_naive import NaiveAdapter
+
+        return NaiveAdapter(env=runtime_env(experiment), sqlite_path=str(snapshot_path(experiment)))
     return ControllerAdapter(
         env=runtime_env(experiment), sqlite_path=str(snapshot_path(experiment))
     )
@@ -204,7 +208,7 @@ def validate(
             ),
         )
     )
-    if adapter.name == "controller":
+    if adapter.name in {"controller", "naive"}:
         checks += _runtime_checks(experiment, adapter, selected)
     missing = sorted({p.task_id for p in selected if p.requires - adapter.capabilities})
     if missing:
@@ -441,7 +445,7 @@ def _experiment_arg(parser):
     parser.add_argument("--experiment", type=Path, default=DEFAULT_EXPERIMENT)
     parser.add_argument(
         "--adapter",
-        choices=["controller", "replay"],
+        choices=["controller", "naive", "replay"],
         help="override runtime.adapter (replay = harness self-test)",
     )
 

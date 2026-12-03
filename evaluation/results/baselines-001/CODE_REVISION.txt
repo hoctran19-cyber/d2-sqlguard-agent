@@ -1,0 +1,4 @@
+manifest.json records commit fab500e with dirty: true. The uncommitted changes at run time were
+the baseline adapter itself (evaluation/financial_naive.py, the 'naive' adapter in
+financial_cli.py, adapter_capabilities in financial_runner.py, experiments/baselines.yaml).
+They were committed unchanged, together with these results, in the commit that adds this file.
