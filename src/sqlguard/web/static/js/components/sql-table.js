@@ -12,9 +12,11 @@ import { injectionNotice } from "./injection-notice.js";
  * @param {string} options.sql            câu SQL ban đầu hiển thị trong ô nhập
  * @param {object} [options.initialResult] trang dữ liệu có sẵn (khỏi gọi lại API lần đầu)
  * @param {string} [options.label]        tiêu đề ô SQL
+ * @param {boolean} [options.readOnly]    true: chỉ hiện bảng + phân trang (SQL do agent sinh
+ *                                        được hiển thị riêng, người xem không sửa/chạy lại ở đây)
  * @returns {{element: HTMLElement, run: Function}}
  */
-export function createSqlTable({ sql, initialResult = null, label = "SQL" }) {
+export function createSqlTable({ sql, initialResult = null, label = "SQL", readOnly = false }) {
   // Trạng thái nội bộ của component.
   const state = { sql, page: 1, totalPages: 0, loading: false };
 
@@ -35,11 +37,13 @@ export function createSqlTable({ sql, initialResult = null, label = "SQL" }) {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) run(textarea.value, 1);
   });
 
-  const element = h("div", { class: "sql-table" },
-    h("label", { class: "field-label" }, label),
-    textarea,
-    h("div", { class: "row" }, runButton, status,
-      h("span", { class: "muted small" }, "Ctrl/⌘ + Enter để chạy. Chỉ cho phép một câu SELECT.")),
+  const element = h("div", { class: `sql-table${readOnly ? " read-only" : ""}` },
+    readOnly ? null : h("label", { class: "field-label" }, label),
+    readOnly ? null : textarea,
+    readOnly
+      ? h("div", { class: "row" }, status)
+      : h("div", { class: "row" }, runButton, status,
+        h("span", { class: "muted small" }, "Ctrl/⌘ + Enter để chạy. Chỉ cho phép một câu SELECT.")),
     errorBox,
     noticeArea,
     tableArea,
