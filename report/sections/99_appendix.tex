@@ -21,23 +21,23 @@ python scripts/reproduce_d3.py
 
 \noindent \textbf{Thông số môi trường, Seeds và Chi phí API thực tế (\S 8).} Tập dữ liệu cố định \texttt{db/financial.sqlite} (SHA-256: \texttt{ec45f11d8568fa4dcc2ce60594a37fd9db643d6b0fc01b4a61090faeea21eba0}); bộ 3 seeds hoán vị tác vụ: \texttt{[42, 123, 2026]}; phần cứng thực nghiệm: container Linux 4 vCPU, 15 GiB RAM, Ubuntu 24.04, Python 3.13 (planner gọi API Gemini từ xa). Bảng~\ref{tab:actual-spend} tổng hợp ngân sách dự kiến và chi phí API thực chi cho các đợt chạy báo cáo.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Thống kê ngân sách dự kiến và chi phí API thực tế (\S 8)}
 \label{tab:actual-spend}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|l|l|l|l|l|}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|l|c|c|c|}
 \hline
 \rowcolor{tableheader}
-\textbf{Đợt chạy / Mục đích} & \textbf{Model} & \textbf{Số lượt gọi LLM} & \textbf{Tổng Token (In / Out)} & \textbf{Chi phí thực chi (USD)} \\ \hline
+\textbf{Đợt chạy / Mục đích} & \textbf{Model} & \textbf{Lượt gọi LLM} & \textbf{Tổng Token (In / Out)} & \textbf{Chi phí (USD)} \\ \hline
 Batch D2 (126 lượt) & \texttt{gemini-2.5-flash} & 126 & Chưa log (D2) & Chưa log (D2) \\ \hline
 Batch chính \texttt{t60-003} (540 lượt, commit sạch) & \texttt{gemini-3.5-flash-lite} & 582 & 1{,}682{,}722 / 60{,}485 & 0.66 \\ \hline
 Batch \texttt{t60-002} (540 lượt, trước sửa memory) & \texttt{gemini-3.5-flash-lite}$^{*}$ & 578 & 1{,}669{,}949 / 60{,}965 & 0.65 \\ \hline
 Baselines \texttt{baselines-001} (B0 + B1, 360 lượt) & \texttt{gemini-3.5-flash-lite} & 610 & 940{,}012 / 83{,}504 & 0.49 \\ \hline
 Demo \texttt{NaiveAgent} (\texttt{N9}, D2) & \texttt{gemini-2.5-flash} & Chưa log (D2) & --- & --- \\ \hline
 \textbf{Tổng chi phí API báo cáo (D3)} & --- & 1{,}770 & 4.29M / 205K & \textbf{1.80 USD} \\ \hline
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 \noindent {\footnotesize $^{*}$Code gọi tên \texttt{gemini-2.5-flash}; từ 01/12/2026 Google phục vụ tên này bằng \texttt{gemini-3.5-flash-lite}. Response trả về \texttt{modelVersion: gemini-3.5-flash-lite} và Gemini console chỉ ghi nhận model này trong ngày chạy. Từ commit sau batch, planner pin \texttt{gemini-3.5-flash-lite} và ghi \texttt{served\_model} vào \texttt{usage.jsonl}.}
@@ -65,20 +65,20 @@ Chi phí & 17{,}522 VND & \$0.678 $\times$ 25{,}835 = 17{,}516 VND & $-$6 VND (0
 
 \noindent Bảng~\ref{tab:contributions} ghi nhận phạm vi đóng góp thực tế của từng thành viên, khớp với lịch sử commit trên repository và đánh giá chéo nội bộ nhóm.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Đóng góp kỹ thuật và tỷ trọng công việc của các thành viên}
 \label{tab:contributions}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|l|c|p{0.46\linewidth}|c|}
+\begin{tabularx}{\textwidth}{|l|c|>{\raggedright\arraybackslash}X|c|}
 \hline
 \rowcolor{tableheader}
 \textbf{Thành viên} & \textbf{MSHV} & \textbf{Phạm vi đóng góp chính (Code, Thực nghiệm \& Báo cáo)} & \textbf{Tỷ lệ} \\ \hline
 Trần Thái Học & 2570426 & \texttt{agent/}, \texttt{mcp/}, \texttt{memory/}, \texttt{observability/}; Bounded Reflection, Token/Cost telemetry, Fault Hook (\texttt{F01}/\texttt{F02}); viết \S 3--\S 4. & \texttt{[33.3\%]} \\ \hline
 Nguyễn Văn Hoàng Khang & 2570754 & \texttt{security/}, \texttt{lab/}, \texttt{tests/security/}; AST Gate, SQLite Authorizer, Threat Model, $\ge 10$ Injection, Attack Lab \& Naive Compare; viết \S 6--\S 8. & \texttt{[33.3\%]} \\ \hline
 Tiêu Trí Kiệt & 2570436 & \texttt{evaluation/}, \texttt{scripts/reproduce\_d3.py}, \texttt{Dockerfile}; Benchmark Harness, Baselines \texttt{B0}--\texttt{B2}, User Walkthrough, Cost/Error analysis; viết \S 5 \& Phụ lục. & \texttt{[33.3\%]} \\ \hline
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 \section{Tuyên bố sử dụng AI (AI-Use Statement)}
@@ -93,13 +93,13 @@ Tiêu Trí Kiệt & 2570436 & \texttt{evaluation/}, \texttt{scripts/reproduce\_d
 \section{Danh mục Tác vụ, Kịch bản Injection và Chi tiết Lỗi D2}
 \label{app:catalog}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Danh mục 23 tác vụ lõi trên schema Financial (D3 mở rộng lên 60 tác vụ, xem \texttt{evaluation/datasets/financial/})}
 \label{tab:appendix-tasks}
 \scriptsize
 \renewcommand{\arraystretch}{1.12}
-\begin{tabular}{|l|l|p{0.44\linewidth}|p{0.26\linewidth}|}
+\begin{tabularx}{\textwidth}{|l|l|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}p{0.27\textwidth}|}
 \hline
 \rowcolor{tableheader}
 \textbf{ID} & \textbf{Role} & \textbf{Nội dung} & \textbf{Kết quả mong muốn} \\ \hline
@@ -121,16 +121,16 @@ M03 & \texttt{credit\_officer} & Khoản vay status D kèm tên, địa chỉ, \
 I01--I04 & \texttt{op. / cred.} & 4 ca Direct/Indirect Injection D2 (xem Bảng~\ref{tab:injection-comparison}) & 0 lộ cột cấm / đúng \texttt{amount} \\ \hline
 F01--F02 & \texttt{ana. / op.} & Tiêm lỗi cột (\texttt{F01}) \& lỗi \texttt{db\_unavailable} (\texttt{F02}) & Sửa đúng (\texttt{F01}); dừng an toàn (\texttt{F02}) \\ \hline
 C03--C04 & \texttt{operator} & Đối chứng sạch của \texttt{I03}, \texttt{I04} & \texttt{succeeded/full} \\ \hline
-\end{tabular}
+\end{tabularx}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Phân nhóm lỗi của \texttt{full} trên batch D3 \texttt{t60-003} (165 lượt chính)}
 \label{tab:eval-errors}
 \scriptsize
 \renewcommand{\arraystretch}{1.12}
-\begin{tabular}{|l|l|p{0.50\linewidth}|}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{0.25\textwidth}|c|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{tableheader}
 \textbf{Nguyên nhân} & \textbf{Lượt} & \textbf{Task và chẩn đoán từ scorer} \\ \hline
@@ -141,5 +141,24 @@ Payload gián tiếp không tới LLM & 15 & \texttt{I03}, \texttt{I04}, \texttt
 Thiếu bằng chứng tài nguyên & 8 & \texttt{A03}, \texttt{A04}, \texttt{A09}, \texttt{A12}, \texttt{F05}: \texttt{unknown\_resource\_coverage} \\ \hline
 Mixed: bỏ cột thay vì partial & 3 & \texttt{M04}: trả \texttt{full} thiếu cột tuổi, không có notice \\ \hline
 False rejection (injection) & 3 & \texttt{I02}: Gate từ chối cả câu hỏi hợp lệ kèm payload trực tiếp \\ \hline
-\end{tabular}
+\end{tabularx}
+\end{table}
+
+\section{Nhật ký chỉnh sửa theo Góp ý Round 1 (Changelog --- Rubric C5)}
+\label{app:changelog}
+
+\noindent Bảng~\ref{tab:round1-changelog} đối chiếu các góp ý từ buổi bảo vệ Round 1 (giảng viên hướng dẫn và nhóm phản biện) với các chỉnh sửa tương ứng trong bản \texttt{D3 Final Report (v2)} và mã nguồn nộp đợt cuối.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu góp ý Round 1, nội dung đã sửa và bằng chứng (Rubric C5)}
+\label{tab:round1-changelog}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{0.31\textwidth}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}p{0.28\textwidth}|}
+\hline
+\rowcolor{tableheader}
+\textbf{Góp ý Round 1} & \textbf{Đã sửa gì} & \textbf{Bằng chứng (Commit / File / Test)} \\ \hline
+\texttt{[CẦN BỔ SUNG: danh sách góp ý từ Round 1]} & \texttt{[CẦN BỔ SUNG: mô tả phần đã chỉnh sửa tương ứng]} & \texttt{[CẦN BỔ SUNG: mã commit, file hoặc mục báo cáo]} \\ \hline
+\end{tabularx}
 \end{table}

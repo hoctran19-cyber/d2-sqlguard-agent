@@ -1,10 +1,10 @@
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Ma trận quyền \texttt{business\_financial\_v1} cho ba vai trò trên schema Financial}
 \label{tab:permission-matrix}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|>{\raggedright\arraybackslash}p{0.10\linewidth}|>{\raggedright\arraybackslash}p{0.27\linewidth}|>{\raggedright\arraybackslash}p{0.28\linewidth}|>{\raggedright\arraybackslash}p{0.27\linewidth}|}
+\begin{tabularx}{\textwidth}{|l|>{\raggedright\arraybackslash}p{0.27\textwidth}|>{\raggedright\arraybackslash}p{0.31\textwidth}|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{tableheader}
 \textbf{Bảng} & \textbf{Operator} & \textbf{Analyst (Aggregate-only)} & \textbf{Credit Officer} \\ \hline
@@ -16,5 +16,5 @@
 \texttt{loan} & Cấm cả bảng & Cấm cả bảng & Đủ 7 cột \\ \hline
 \texttt{order} & Đủ 7 cột (gồm \texttt{note}) & Cấm cả bảng & 4 cột (trừ \texttt{bank\_to}, \texttt{account\_to}, \texttt{note}) \\ \hline
 \texttt{district} & \texttt{district\_id}, \texttt{a2}, \texttt{a3} & 8 cột (\texttt{a2}--\texttt{a4}, \texttt{a10}--\texttt{a13}) & 6 cột (\texttt{a2}, \texttt{a3}, \texttt{a11}--\texttt{a13}) \\ \hline
-\end{tabular}
-\end{table}
+\end{tabularx}
+\end{table*}
