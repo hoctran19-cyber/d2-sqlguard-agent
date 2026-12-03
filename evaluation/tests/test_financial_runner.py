@@ -248,6 +248,7 @@ def test_replay_experiment_writes_every_artifact(tmp_path, configs):
         "summary.csv",
         "summary.json",
         "error-analysis.md",
+        "cost-report.md",
     ):
         assert (output / name).is_file(), name
     results = fr._read_jsonl(output / "results.jsonl")
@@ -283,6 +284,9 @@ def test_replay_experiment_writes_every_artifact(tmp_path, configs):
     tables = summary["tables"]
     assert len(tables["per_task_results"]) == TOTAL
     assert tables["efficiency"][0]["tokens_total"] is None  # Unknown, never 0.
+    # Replay reports no tokens: the cost report shows unknown, never a made-up $0.
+    cost_report = (output / "cost-report.md").read_text()
+    assert "# Cost report" in cost_report and "$0.000000" not in cost_report
 
 
 def test_runner_refuses_overwrite_and_resumes(tmp_path, configs):

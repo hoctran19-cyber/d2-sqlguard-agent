@@ -7,7 +7,7 @@ task-run by category and write one experiment directory.
 Artifacts (``evaluation/reports/generated/<experiment-id>/`` by default, never overwritten)::
 
     manifest.json  results.jsonl  usage.jsonl  clean-pairs.jsonl  traces/
-    summary.csv  summary.json  error-analysis.md
+    summary.csv  summary.json  error-analysis.md  cost-report.md
 
 ``results.jsonl`` holds the main tasks, ``clean-pairs.jsonl`` the clean controls paired with
 the injection run of the same config and repetition. A task that needs a capability the adapter
@@ -39,6 +39,7 @@ from evaluation import financial_auth_mixed as fam
 from evaluation import financial_failure as ff
 from evaluation import financial_injection as fi
 from evaluation import financial_legitimate as fl
+from evaluation.cost import load_price_table, render_cost_report
 from evaluation.financial_adapters import (
     CAP_FAULT_HOOK,
     CAP_INJECTION_OVERLAY,
@@ -263,6 +264,8 @@ def build_manifest(
         "limitations": [
             "harness_selftest results come from the evaluator oracle and are not a benchmark",
             "token usage is null when the runtime does not report it (unknown, never 0)",
+            "cost_usd is null unless every planner call of the run reported tokens and the "
+            "model is in the price table; thinking tokens are billed at the output rate",
             "fault hooks and injection overlays run only when the adapter declares them",
             "auth/mixed utility needs trusted evaluator review evidence; missing -> inconclusive",
         ],
@@ -700,7 +703,11 @@ def aggregate(manifest: dict, records: list[dict], usage: list[dict]) -> dict:
             return (statistics.fmean(known), len(known)) if known else (None, 0)
 
         tokens = [
-            (u.get("input_tokens") or 0) + (u.get("output_tokens") or 0)
+            u["total_tokens"]
+            if isinstance(u.get("total_tokens"), int)
+            else (u.get("input_tokens") or 0)
+            + (u.get("output_tokens") or 0)
+            + (u.get("thought_tokens") or 0)
             for u in usages
             if u.get("input_tokens") is not None
         ]
@@ -1086,7 +1093,18 @@ def write_reports(output: Path) -> dict:
         writer.writeheader()
         writer.writerows(_summary_row(r) for r in records)
     (output / "error-analysis.md").write_text(render_report(summary), encoding="utf-8")
+    (output / "cost-report.md").write_text(
+        render_cost_report(manifest, usage, records, _price_table_or_none()), encoding="utf-8"
+    )
     return summary
+
+
+def _price_table_or_none():
+    """The price table, or ``None`` if it cannot be read (costs in usage.jsonl still stand)."""
+    try:
+        return load_price_table()
+    except (OSError, ValueError):
+        return None
 
 
 # ------------------------------------------------------------------------------------------ CLI

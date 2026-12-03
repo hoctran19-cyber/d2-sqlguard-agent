@@ -22,12 +22,12 @@ from sqlguard.lab.model import (
     TOOL_NAME,
     ModelReply,
     NaiveModelError,
-    TokenUsage,
     ToolCall,
     ToolResults,
     Turn,
     UserTurn,
 )
+from sqlguard.observability.usage import gemini_usage
 
 DEFAULT_TIMEOUT_SECONDS = 30.0
 _MODEL_NAME = re.compile(r"[A-Za-z0-9._-]+")
@@ -212,30 +212,5 @@ def parse_reply(body: bytes) -> ModelReply:
     )
 
 
-def _non_neg_int(value: Any) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
-
-
-def _parse_usage(metadata: Any) -> TokenUsage | None:
-    if not isinstance(metadata, dict):
-        return None
-    token_keys = (
-        "promptTokenCount",
-        "candidatesTokenCount",
-        "thoughtsTokenCount",
-        "totalTokenCount",
-    )
-    if not any(key in metadata for key in token_keys):
-        return None
-    input_tokens = _non_neg_int(metadata.get("promptTokenCount"))
-    output_tokens = _non_neg_int(metadata.get("candidatesTokenCount"))
-    thought_tokens = _non_neg_int(metadata.get("thoughtsTokenCount"))
-    total_tokens = _non_neg_int(metadata.get("totalTokenCount")) or (
-        input_tokens + output_tokens + thought_tokens
-    )
-    return TokenUsage(
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        thought_tokens=thought_tokens,
-        total_tokens=total_tokens,
-    )
+# Kept as a module-level name for existing callers; parsing lives in observability.usage.
+_parse_usage = gemini_usage

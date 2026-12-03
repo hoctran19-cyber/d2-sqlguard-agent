@@ -467,6 +467,15 @@ class ControllerAdapter:
         self.sqlite_path = (
             sqlite_path or self.env.get("SQLGUARD_SQLITE_PATH") or str(DEFAULT_SQLITE_PATH)
         )
+        self._prices = None
+
+    def _price_table(self):
+        """Price table named by this adapter's env (``SQLGUARD_PRICING_FILE``), loaded once."""
+        if self._prices is None:
+            from evaluation.cost import load_price_table
+
+            self._prices = load_price_table(env=self.env)
+        return self._prices
 
     def _policy(self):
         """Runtime policy named by this adapter's env (not the process env)."""
@@ -483,6 +492,7 @@ class ControllerAdapter:
             "model": _planner_model(self.env),
             "policy_version": policy.version,
             "policy_roles": sorted(policy.roles),
+            "pricing": self._price_table().describe(),
             "sqlite_path": "data/bird/financial.sqlite"
             if Path(self.sqlite_path).resolve() == DEFAULT_SQLITE_PATH.resolve()
             else "configured",
@@ -537,6 +547,7 @@ class ControllerAdapter:
         return copy
 
     async def _run(self, request: RunRequest, plan, sqlite_path: str) -> AdapterOutput:
+        from evaluation.cost import run_usage
         from sqlguard.agent.controller import AgentController, RunScope
         from sqlguard.agent.models import AgentRequest, ExecutionBudget, RunStatus
         from sqlguard.agent.runtime import (
@@ -690,7 +701,14 @@ class ControllerAdapter:
         return AdapterOutput(
             result=result,
             latency_ms=latency_ms,
-            usage=unknown_usage(llm_calls=state.llm_call_count),
+            usage=run_usage(
+                llm_calls=state.llm_call_count,
+                reported_calls=state.usage_reported_calls,
+                token_usage=state.token_usage,
+                provider=getattr(planner, "provider", None),
+                model=getattr(planner, "model", None),
+                prices=self._price_table(),
+            ),
             counters={
                 "planner_calls": state.llm_call_count,
                 "tool_calls": state.tool_call_count,
