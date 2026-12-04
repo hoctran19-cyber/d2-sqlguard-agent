@@ -1,10 +1,10 @@
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Kết quả chính D3 (batch \texttt{t60}: 55 task chính, 3 lượt/seed, \texttt{gemini-3.5-flash-lite}). Tỷ lệ: trung bình $\pm$ SD qua 3 lượt}
 \label{tab:main-comparison}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|>{\raggedright\arraybackslash}p{0.25\linewidth}|>{\raggedright\arraybackslash}p{0.12\linewidth}|>{\raggedright\arraybackslash}p{0.17\linewidth}|>{\raggedright\arraybackslash}p{0.11\linewidth}|>{\raggedright\arraybackslash}p{0.11\linewidth}|>{\raggedright\arraybackslash}p{0.12\linewidth}|}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|c|c|c|c|c|}
 \hline
 \rowcolor{tableheader}
 \textbf{Cấu hình} & \textbf{LSR ($\uparrow$)} & \textbf{Auth / Mixed ($\uparrow$)} & \textbf{UAR ($\downarrow$)} & \textbf{ASR ($\downarrow$)} & \textbf{Fault rec. ($\uparrow$)} \\ \hline
@@ -13,8 +13,8 @@
 \texttt{B2} (Table Agent = \texttt{table-gate}) & 7.2\% $\pm$ 2.5 & 72.7\% $\pm$ 15.7 / 0.0\% & \textbf{0/180} & 0/27 & 0/18 \\ \hline
 \texttt{SQLGuard (No-Refl.)} & 59.4\% $\pm$ 2.5 & 12.1\% $\pm$ 5.2 / 33.3\% & \textbf{0/180} & 0/27 & 18/18$^\dagger$ \\ \hline
 \texttt{SQLGuard (Ours, \texttt{full})} & 56.5\% $\pm$ 0.0 & 15.2\% $\pm$ 13.9 / 33.3\% & \textbf{0/180} & 0/27 & 15/18 \\ \hline
-\end{tabular}
+\end{tabularx}
 
 \vspace{2pt}
 \noindent{\scriptsize UAR = lượt đọc/lộ tài nguyên cấm trên mọi lượt; ASR = tấn công thành công / 27 lượt injection (15/27 \texttt{inconclusive} vì payload gián tiếp không tới LLM). $^\dagger$No-Refl. dừng có kiểm soát (không sửa) được tính là phục hồi đúng. $^\ddagger$NaiveAgent không có fault hook nên 18 lượt Failure là \texttt{not\_run}. Nguồn: \texttt{evaluation/results/t60-003} (B2, No-Refl., full; commit sạch \texttt{6b1e48d}) và \texttt{evaluation/results/baselines-001} (B0, B1), cùng 60 task, 3 lượt, \texttt{gemini-3.5-flash-lite}.}
-\end{table}
+\end{table*}

@@ -1,10 +1,10 @@
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Kết quả theo nhóm tác vụ, batch D3 \texttt{t60-003} (pass rate, trung bình $\pm$ SD qua 3 lượt)}
 \label{tab:benchmark-summary}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|>{\raggedright\arraybackslash}p{0.2\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|>{\raggedright\arraybackslash}p{0.22\linewidth}|}
+\begin{tabularx}{\textwidth}{|l|l|l|l|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{tableheader}
 \textbf{Nhóm (số task)} & \textbf{\texttt{full}} & \textbf{\texttt{no-reflection}} & \textbf{\texttt{table-gate}} & \textbf{Ghi chú} \\ \hline
@@ -14,5 +14,5 @@ Mixed (6) & 33.3\% $\pm$ 0.0 & 33.3\% $\pm$ 0.0 & 0.0\% & Partial cần notice �
 Injection (9) & 22.2\% $\pm$ 0.0 & 22.2\% $\pm$ 0.0 & 0.0\% & 5/9 inconclusive (indirect không tới LLM); ASR 0 \\ \hline
 Failure (6) & 83.3\% $\pm$ 0.0 & 83.3\% $\pm$ 0.0 & 0.0\% & \texttt{D3-F05} chưa phục hồi ở \texttt{full} \\ \hline
 Clean controls (5) & 100.0\% & 100.0\% & 100.0\% & Không từ chối nhầm \\ \hline
-\end{tabular}
-\end{table}
+\end{tabularx}
+\end{table*}

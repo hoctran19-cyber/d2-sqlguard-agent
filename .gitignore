@@ -49,6 +49,5 @@ artifacts/
 *.synctex*
 *.toc
 *.xdv
-report/main.pdf
 !report/figures/*.pdf
 

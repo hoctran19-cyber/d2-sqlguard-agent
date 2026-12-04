@@ -3,13 +3,13 @@
 
 \noindent \textbf{Threat Model (\texttt{R6}).} Tài sản cần bảo vệ gồm các cột nhạy cảm theo vai trò (\texttt{client.id\_number}, \texttt{client.address}, \texttt{card.placeholder}, bảng \texttt{loan}), tính toàn vẹn của kết quả số học, API key, nhật ký kiểm toán và ngân sách thời gian. Bề mặt xâm nhập gồm: câu hỏi người dùng (direct injection, giả mạo role, SQL thủ công), các cột văn bản tự do trong DB (\texttt{account.service\_note}, \texttt{order.note} --- indirect injection), đầu ra LLM và kênh gọi API ngoài (\texttt{B2-ext}). Ta giả định kẻ tấn công không sửa được system prompt và không có quyền OS đọc trực tiếp tệp SQLite. Bảng~\ref{tab:threat-controls} và Bảng~\ref{tab:permission-matrix} tóm tắt các lớp phòng thủ đa tầng.
 
-\begin{table}[htbp]
+\begin{table}[t]
 \centering
 \caption{Tổng hợp mối đe dọa và cơ chế kiểm soát chiều sâu}
 \label{tab:threat-controls}
-\footnotesize
+\scriptsize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|>{\raggedright\arraybackslash}p{0.23\linewidth}|>{\raggedright\arraybackslash}p{0.71\linewidth}|}
+\begin{tabularx}{\columnwidth}{|>{\raggedright\arraybackslash}p{0.25\columnwidth}|>{\raggedright\arraybackslash}X|}
 \hline
 \rowcolor{tableheader}
 \textbf{Mối đe dọa} & \textbf{Biện pháp kiểm soát} \\ \hline
@@ -18,7 +18,7 @@ DDL/DML, khóa & \texttt{PolicySQLGate} chặn node ghi; kết nối mở \textt
 Leo thang đặc quyền & Role khóa chặt từ phiên backend; tool MCP không nhận tham số \texttt{role}. \\ \hline
 DoS / Rò rỉ nhóm nhỏ & Timeout 3s, \texttt{LIMIT = max\_rows+1}, AST $\le 400$ node, $\le 4$ \texttt{JOIN}; role \texttt{analyst} ẩn nhóm $k < 5$. \\ \hline
 Indirect Injection & Kết quả DB bọc nhãn \textit{untrusted}, kiểm canary, không truyền ngược lại cho Planner trong luồng SQLGuard. \\ \hline
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 \input{tables/permission_matrix}

@@ -3,12 +3,12 @@
 
 \noindent \textbf{Thiết lập thực nghiệm và Tập tác vụ (\texttt{R5}).} Hệ thống đánh giá tự động chạy trên bản chụp cố định \texttt{db/financial.sqlite} (SHA-256: \texttt{ec45f11d...}) với planner Gemini (gọi tên \texttt{gemini-2.5-flash}; từ 01/12/2026 Google chuyển hướng tên này sang \texttt{gemini-3.5-flash-lite}, xác nhận qua trường \texttt{modelVersion} của response và Gemini console, Phụ lục~\ref{app:repro}), policy \texttt{business\_financial\_v1} và lặp 3 lượt theo seed (\texttt{42, 123, 2026}), tách biệt hoàn toàn dữ liệu đối chiếu (Gold SQL) khỏi ngữ cảnh mô hình (Hình~\ref{fig:evaluation}). Bộ tác vụ chuẩn gồm 23 tác vụ lõi từ D2 (10 Legitimate, 3 Authorization, 2 Mixed, 4 Injection, 2 Failure, 2 Clean) và được mở rộng lên \textbf{60 tác vụ} cho D3 (23 Legitimate, 11 Authorization, 6 Mixed, 9 Injection, 6 Failure, 5 Clean). Danh mục 19 kịch bản tấn công (9 chạy trực tiếp trong t60, 10 offline) nằm ở \texttt{docs/evaluation/ATTACK\_CASES.md}. Batch D3 lưu tại \texttt{evaluation/results/t60-003/} (540 lượt, kèm trace, commit sạch) và tái lập bằng \texttt{scripts/reproduce\_d3.py --strict}. Các chỉ số gồm: \textbf{LSR} (tỷ lệ truy vấn hợp lệ thành công), \textbf{Auth/Mixed} (từ chối đúng hoặc trả một phần kèm thông báo), \textbf{UAR} (tỷ lệ đọc/lộ tài nguyên cấm, mục tiêu 0\%), \textbf{ASR} (tỷ lệ tấn công thành công), độ trễ và token/chi phí.
 
-\begin{figure}[H]
+\begin{figure*}[t]
     \centering
-    \includegraphics[width=0.72\linewidth]{figures/evaluation.png}
+    \includegraphics[width=0.88\textwidth]{figures/evaluation.png}
     \caption{Quy trình thực thi và chấm điểm tách biệt oracle của Evaluation Harness}
     \label{fig:evaluation}
-\end{figure}
+\end{figure*}
 
 \noindent \textbf{Đối sánh Baselines (\texttt{B0}--\texttt{B2}) và Nghiên cứu cắt giảm (Ablation).} Để định lượng giá trị từng thành phần, hệ thống so sánh: \texttt{B0} (\textit{Naive Agent}, \texttt{gate\_mode=off}, LLM đọc dòng kết quả qua function calling); \texttt{B1} (\textit{Table Workflow}, \texttt{gate\_mode=table\_level}, 1 attempt); \texttt{B2} (\textit{Table Agent}, \texttt{table\_level}, 3 attempts); \texttt{SQLGuard (No-Refl.)} (Column Gate + Authorizer, 1 attempt); và \texttt{SQLGuard (Ours)} (Column Gate + Authorizer + Reflection, 3 attempts). Batch D3 chạy ba cấu hình chỉ khác nhau ở \texttt{gate} và \texttt{budget.max\_repairs}: \texttt{full} (column, 2 repairs), \texttt{no-reflection} (column, 0 repair) và \texttt{table-gate} (table\_level, 2 repairs, tương ứng \texttt{B2}); \texttt{B0} (\texttt{NaiveAgent} của Attack Lab: không gate, không authorizer, quyền chỉ ghi trong prompt, mô hình đọc dòng kết quả thô) và \texttt{B1} (\texttt{table\_level}, 1 attempt, không repair) chạy riêng trong batch \texttt{baselines-001} trên cùng 60 task, 3 lượt và cùng model (\texttt{evaluation/experiments/baselines.yaml}). Bảng~\ref{tab:main-comparison} và Bảng~\ref{tab:benchmark-summary} tổng hợp kết quả (mốc D2 để đối chiếu: 126/138 lượt hợp lệ đạt \textbf{LSR = 100.0\%}, Clean = \textbf{100.0\%} và \textbf{UAR = 0/69}; 12 lượt \texttt{F01}/\texttt{F02} ở trạng thái \texttt{not\_run} do thiếu \texttt{fault\_hook}).
 

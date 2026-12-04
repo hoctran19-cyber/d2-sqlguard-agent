@@ -1,10 +1,10 @@
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Thống kê độ trễ, số lượt gọi LLM, mức tiêu thụ token và chi phí ước tính}
 \label{tab:cost-latency}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{|>{\raggedright\arraybackslash}p{0.24\linewidth}|>{\raggedright\arraybackslash}p{0.21\linewidth}|>{\raggedright\arraybackslash}p{0.12\linewidth}|>{\raggedright\arraybackslash}p{0.18\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|}
+\begin{tabularx}{\textwidth}{|l|>{\centering\arraybackslash}X|c|c|c|}
 \hline
 \rowcolor{tableheader}
 \textbf{Cấu hình} & \textbf{Latency Mean / Med / p95 (ms)} & \textbf{LLM Calls (Mean)} & \textbf{Tokens In / Out (Mean)} & \textbf{Cost / 100 runs (USD)} \\ \hline
@@ -13,8 +13,8 @@
 \texttt{B2} (\texttt{table-gate}) & 974 / 914 / 1,222 & 1.04 & 3,012 / 108 & 0.117 \\ \hline
 \texttt{SQLGuard (No-Refl.)} & 924 / 916 / 1,120 & 1.0 & 2,874 / 104 & 0.112 \\ \hline
 \texttt{SQLGuard (Ours, \texttt{full})} & 1,100 / 933 / 2,069 & 1.19 & 3,462 / 124 & 0.135 \\ \hline
-\end{tabular}
+\end{tabularx}
 
 \vspace{2pt}
 \noindent{\scriptsize 180 lượt/cấu hình (60 task $\times$ 3 lượt), token do Gemini báo (\texttt{usageMetadata}, 180/180 lượt), model \texttt{gemini-3.5-flash-lite} (gọi trực tiếp; \texttt{served\_model} xác nhận ở 540/540 lượt t60-003); giá \$0.30/\$2.50 per 1M token suy ra từ đơn giá SKU Cloud Billing ngày 03/12/2026 (7{,}750 / 64{,}589 VND per 1M token, tỷ giá ngầm định 25{,}835 VND/USD). Output gồm cả thinking token. Tổng 540 lượt t60-003: \$0.66; 360 lượt baseline: \$0.49. $^{*}$B0 tính trên 162 lượt có gọi LLM (18 lượt Failure \texttt{not\_run}); nhiều lượt gọi và token ra hơn vì mô hình đọc dòng kết quả rồi tự viết câu trả lời.}
-\end{table}
+\end{table*}
