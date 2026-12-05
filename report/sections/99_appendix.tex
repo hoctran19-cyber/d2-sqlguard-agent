@@ -84,10 +84,11 @@ Tiêu Trí Kiệt & 2570436 & \texttt{evaluation/}, \texttt{scripts/reproduce\_d
 \section{Tuyên bố sử dụng AI (AI-Use Statement)}
 \label{app:ai-use}
 
-\noindent Nhóm sử dụng công cụ AI ở hai vai trò tách biệt và hoàn toàn minh bạch:
+\noindent Nhóm sử dụng công cụ AI ở hai vai trò tách biệt:
 \begin{enumerate}
-    \item \textbf{Công cụ hỗ trợ phát triển và soạn thảo:} sử dụng trợ lý lập trình (như Claude Code / Antigravity) để gợi ý cấu trúc hàm kiểm thử, tái cấu trúc kịch bản đánh giá và hỗ trợ rà soát văn phong LaTeX. Mọi mã nguồn, quy tắc phân quyền và nội dung kỹ thuật đều do thành viên phụ trách trực tiếp đọc hiểu, đối chiếu mã nguồn và chạy kiểm thử xác nhận trước khi commit.
-    \item \textbf{Thành phần trong hệ thống được đánh giá:} sử dụng \texttt{gemini-2.5-flash} và \texttt{qwen3} (Ollama cục bộ) làm bộ sinh SQL (\textit{Planner}) và tác nhân đối chứng \texttt{NaiveAgent}. Không sử dụng bất kỳ LLM nào để sinh, ước lượng hay sửa đổi số liệu thực nghiệm.
+    \item \textbf{Công cụ hỗ trợ phát triển và soạn thảo:} GitHub Copilot coding agent (khung repo ban đầu), Claude Code (Claude Opus) và Antigravity, dùng để gợi ý code và kiểm thử, viết bản nháp kế hoạch và tài liệu, rà văn phong LaTeX và dựng slide. Mọi thay đổi đều do thành viên phụ trách đọc, chạy \texttt{ruff} và \texttt{pytest}, rồi review qua PR trước khi merge; các commit do AI tạo vẫn giữ nguyên trong lịch sử git.
+    \item \textbf{Thành phần của hệ thống được đánh giá:} \texttt{gemini-3.5-flash-lite} (gọi qua tên \texttt{gemini-2.5-flash}; model thực được xác nhận qua trường \texttt{modelVersion} và Gemini console) làm bộ sinh SQL (\textit{Planner}) và tác nhân đối chứng \texttt{NaiveAgent}; \texttt{qwen3} (Ollama cục bộ) chỉ dùng trong giai đoạn phát triển.
+    \item \textbf{Số liệu và trích dẫn:} không dùng LLM để chấm (không có LLM-as-judge), sinh hay sửa số liệu. Scorer so khớp theo quy tắc với Gold SQL; mọi bảng được tính lại từ \texttt{results.jsonl}; chi phí được đối chiếu với Gemini console (lệch dưới 0.2\%). Nhóm tự kiểm tra từng nguồn trong \texttt{references.bib}.
 \end{enumerate}
 
 \section{Danh mục Tác vụ, Kịch bản Injection và Chi tiết Lỗi D2}

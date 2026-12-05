@@ -13,7 +13,7 @@ Thư mục này chứa mã nguồn LaTeX cho **Final Report D3** của môn **CO
 | `sections/01_introduction.tex` | **§1 Introduction:** Người dùng (`AT1`), bài toán, lý do cần Agent (`workflows-vs-agents`) | Cả nhóm |
 | `sections/02_background.tex` | **§2 Background & Related Systems:** Vì sao prompt guardrails & table-RBAC chưa đủ | Học + Khang |
 | `sections/03_system_design.tex` | **§3 System Design & Rationale:** Luồng kiến trúc (`R1`), quyền MCP (`R2`), Memory (`R3`), $\ge 3$ axes (`R4`) | Trần Thái Học |
-| `sections/04_implementation.tex` | **§4 Implementation, Robustness & Guarded Actions:** Framework vs tự code (`§8`), `AT2`, Audit Trail (`AT4`), User Walkthrough (`AT1`) | Học + Khang + Kiệt |
+| `sections/04_implementation.tex` | **§4 Implementation, Robustness & Guarded Actions:** Framework vs tự code (`§8`), `AT2`, Audit Trail (`AT4`) | Học + Khang + Kiệt |
 | `sections/05_evaluation.tex` | **§5 Evaluation:** Benchmark (`R5`), Baselines `B0`--`B2`, Ablation, Cost/Actual Spend (`§8`), Operational Envelope (`AT3`), Error Analysis | Tiêu Trí Kiệt |
 | `sections/06_security_analysis.tex` | **§6 Security & Safety Analysis:** Threat Model (`R6`), $\ge 10$ Injection Direct/Indirect, Naive vs SQLGuard, Findings Acted On (`C3`) | Nguyễn Văn Hoàng Khang |
 | `sections/07_limitations_validity.tex` | **§7 Limitations, Threats to Validity & Deployment Path:** Giới hạn (`F10`, PII...), Internal/External/Construct validity (`C4`) | Cả nhóm |
