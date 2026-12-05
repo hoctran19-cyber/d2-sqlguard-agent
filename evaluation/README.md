@@ -5,26 +5,26 @@
 The experiment file `experiments/final.yaml` fixes the snapshot (path + SHA-256), the runtime
 (adapter, planner/model, policy), the three configs (`full`, `table-gate`, `no-reflection`) and
 their budgets, repetitions, seeds and the smoke task set. Tasks come from the `*.v1.json`
-manifests in `datasets/financial/`; `--level t40` or `--level t60` selects one evaluation level.
+manifests in `datasets/financial/` (60 tasks: 55 main + 5 clean; 540 task-runs per full batch).
 Run from the repository root (`pip install -e ".[dev]"`):
 
 ```bash
 # 1. Check definitions, snapshot and runtime configuration (exit 1 on any blocking check)
-python -m evaluation.runner validate --experiment evaluation/experiments/final.yaml --level t40
+python -m evaluation.runner validate --experiment evaluation/experiments/final.yaml
 
 # 2. Smoke run on representative tasks; ends with a health check that gates the full batch
 python -m evaluation.runner run --experiment evaluation/experiments/final.yaml \
   --tasks D2-L01 D2-A01 D2-M01 D2-I01 --repetitions 1 --output artifacts/final/smoke-001
 
-# 3. Full batch of one level from the experiment config
+# 3. Full batch from the experiment config
 python -m evaluation.runner run --experiment evaluation/experiments/final.yaml \
-  --level t40 --output artifacts/final/t40-001
+  --output artifacts/final/main-001
 
 # 4. Re-score from stored artifacts (no model call)
-python -m evaluation.runner score --input artifacts/final/t40-001
+python -m evaluation.runner score --input artifacts/final/main-001
 
 # 5. Rebuild summary.csv / summary.json / error-analysis.md
-python -m evaluation.runner summarize --input artifacts/final/t40-001
+python -m evaluation.runner summarize --input artifacts/final/main-001
 ```
 
 A config's `gate` picks the gate level of both gates and of the SQLite authorizer:
@@ -43,6 +43,31 @@ separate from `max_retries` (transport retries), so `no-reflection` still report
 `ablation_role: repair_disabled` and forbidden otherwise. Result `error_code` uses runtime codes
 except `db_timeout`/`tool_timeout` → `timeout`. `experiments/reflection-ablation.yaml` runs only
 `full` vs `no-reflection`.
+
+### Report tables
+
+`make tables RUN=artifacts/final/main-001` (or `python -m evaluation.financial_tables --input
+<dir>`) rebuilds five tables from the stored raw results, without calling a model, into
+`<dir>/tables/` as CSV, Markdown and LaTeX (`table[H]`, `tabularx`): `main_results`,
+`security` (unauthorized read/disclosure, ASR direct/indirect, recovery, Wilson CIs),
+`ablations`, `efficiency` (latency p50/p95, planner calls, tokens and USD per run over the same
+runs, with coverage) and `errors` (taxonomy with a sample trace per category).
+
+### Ablations and confidence intervals
+
+`final.yaml` declares two ablations, each against the reference config `full`:
+
+| Ablation | Variant | Changed | Primary groups | Hypothesis (refuted when the CI includes 0 or has the other sign) |
+| --- | --- | --- | --- | --- |
+| AB1-gate-granularity | `table-gate` | gate column → table | mixed, legitimate | column gating answers more allowed requests; no extra unauthorized reads |
+| AB2-reflection | `no-reflection` | `max_repairs` → 0 (no repair) | failure | reflection recovers repair-family faults, at a cost in planner calls/latency/tokens |
+
+Reports add a Wilson 95% interval to every pass rate and security rate (unit: scored task-run;
+`not_run` and harness errors are excluded) and a section "Ablations": a paired task-level
+bootstrap (2000 resamples, fixed seed) of variant − reference task pass rates. A difference is
+claimed only when its 95% interval excludes 0; otherwise the report says
+`no_detected_difference`. Guard groups check that a variant does not change the other groups.
+
 
 | Command | Behavior |
 | --- | --- |

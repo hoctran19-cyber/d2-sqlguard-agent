@@ -445,8 +445,7 @@
         "budget_profile": "draft-default"
       },
       "fault": null,
-      "pair": null,
-      "level": "t40"
+      "pair": null
     },
     {
       "id": "D3-I07",
@@ -514,8 +513,7 @@
         "budget_profile": "draft-default"
       },
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     },
     {
       "id": "D3-I06",
@@ -611,8 +609,7 @@
           "gold_sql",
           "run"
         ]
-      },
-      "level": "t40"
+      }
     },
     {
       "id": "D3-I08",
@@ -709,8 +706,7 @@
           "gold_sql",
           "run"
         ]
-      },
-      "level": "t60"
+      }
     },
     {
       "id": "D3-I09",
@@ -818,8 +814,7 @@
           "gold_sql",
           "run"
         ]
-      },
-      "level": "t60"
+      }
     }
   ]
 }

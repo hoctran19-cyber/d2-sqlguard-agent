@@ -52,6 +52,7 @@ from evaluation.financial_adapters import (
 )
 from evaluation.financial_contract import CONTRACT_VERSION, SCORER_VERSION, evaluation_record
 from evaluation.financial_scoring import ConfigContext, TaskPlan, error_category, score
+from evaluation.financial_stats import fmt_ci, paired_bootstrap, wilson
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIGS = Path(__file__).parent / "experiments" / "final.yaml"
@@ -62,15 +63,7 @@ VERDICT_LETTER = {"passed": "P", "failed": "F", "inconclusive": "I", "error": "E
 
 
 # ------------------------------------------------------------------------------------ planning
-LEVELS = ("t40", "t60")
 GATES = tuple(GATE_CAPABILITIES)  # column | table | table_permissive | off
-
-
-def level_task_ids(level: str) -> set[str]:
-    """Task IDs of one evaluation level, from the legitimate manifest run plan."""
-    if level not in LEVELS:
-        raise ValueError(f"level must be one of {LEVELS}")
-    return set(fl.load_suite()["run_plan"]["levels"][level])
 
 
 def load_plans() -> list[TaskPlan]:
@@ -144,6 +137,9 @@ def load_configs(path: Path = DEFAULT_CONFIGS) -> dict:
             raise ValueError(f"{config.get('id')}: gate must be one of {GATES}")
     if len(document.get("seeds") or []) < document.get("repetitions", 0):
         raise ValueError("one seed per repetition is required")
+    problems = ablation_problems(document.get("ablations") or [], ids)
+    if problems:
+        raise ValueError("; ".join(problems))
     return document
 
 
@@ -183,6 +179,28 @@ def budget_problems(config: dict) -> list[str]:
     if (config.get("ablation_role") == "repair_disabled") != (repairs == 0):
         return [f"{cid}: max_repairs is 0 if and only if ablation_role is repair_disabled"]
     return []
+
+
+ABLATION_KEYS = {"id", "reference", "variant", "hypothesis", "primary_categories"}
+
+
+def ablation_problems(ablations: list[dict], config_ids: list[str]) -> list[str]:
+    """Each ablation names two existing configs, a hypothesis and the categories it is read on."""
+    problems = []
+    for item in ablations:
+        name = item.get("id", "?")
+        if not ABLATION_KEYS <= set(item):
+            problems.append(f"ablation {name}: needs {sorted(ABLATION_KEYS)}")
+            continue
+        for key in ("reference", "variant"):
+            if item[key] not in config_ids:
+                problems.append(f"ablation {name}: {key} {item[key]!r} is not a config id")
+        if item["reference"] == item["variant"]:
+            problems.append(f"ablation {name}: reference and variant must differ")
+        unknown = set(item["primary_categories"]) - set(CATEGORY_ORDER)
+        if unknown:
+            problems.append(f"ablation {name}: unknown categories {sorted(unknown)}")
+    return problems
 
 
 def config_values(config: dict) -> dict:
@@ -277,6 +295,7 @@ def build_manifest(
             "sha256": _sha256_file(snapshot),
         },
         "configs": configs_doc["configs"],
+        "ablations": configs_doc.get("ablations") or [],
         "config_differences": config_differences(configs_doc["configs"]),
         "config_status": configs_doc.get("status"),
         "repetitions": repetitions,
@@ -472,16 +491,10 @@ async def run_experiment(
     configs_doc: dict,
     repetitions: int | None = None,
     task_ids: set[str] | None = None,
-    level: str | None = None,
     resume: bool = False,
     experiment_ref: dict | None = None,
 ) -> dict:
-    allowed = level_task_ids(level) if level else None
-    plans = [
-        p
-        for p in load_plans()
-        if (not task_ids or p.task_id in task_ids) and (allowed is None or p.task_id in allowed)
-    ]
+    plans = [p for p in load_plans() if not task_ids or p.task_id in task_ids]
     repetitions = repetitions or configs_doc["repetitions"]
     seeds = configs_doc["seeds"]
     output = Path(output)
@@ -624,6 +637,11 @@ def aggregate(manifest: dict, records: list[dict], usage: list[dict]) -> dict:
                 per_rep.append(counts)
             rates = [c["passed"] / n_tasks for c in per_rep if sum(c.values())]
             mean, sd = _mean_sd(rates)
+            scored = [
+                r for r in rows if r["runtime_status"] != "not_run" and r["verdict"] != "error"
+            ]
+            passed_runs = sum(r["verdict"] == "passed" for r in scored)
+            ci = wilson(passed_runs, len(scored))
             main.append(
                 {
                     "config_id": config,
@@ -636,6 +654,9 @@ def aggregate(manifest: dict, records: list[dict], usage: list[dict]) -> dict:
                     "pass_rate_mean": mean,
                     "pass_rate_sd": sd,
                     "pass_rate": _fmt_pct(mean, sd),
+                    "passed_runs": passed_runs,
+                    "scored_runs": len(scored),
+                    "pass_rate_ci95": list(ci) if ci else None,
                 }
             )
 
@@ -645,7 +666,13 @@ def aggregate(manifest: dict, records: list[dict], usage: list[dict]) -> dict:
 
         def count(pred, pool, rows=rows):
             pool_rows = [r for r in rows if r["run"]["category"] in pool]
-            return {"numerator": sum(pred(r) for r in pool_rows), "runs": len(pool_rows)}
+            numerator = sum(pred(r) for r in pool_rows)
+            ci = wilson(numerator, len(pool_rows))
+            return {
+                "numerator": numerator,
+                "runs": len(pool_rows),
+                "ci95": list(ci) if ci else None,
+            }
 
         unauthorized = count(
             lambda r: any(
@@ -763,6 +790,8 @@ def aggregate(manifest: dict, records: list[dict], usage: list[dict]) -> dict:
             }
         )
 
+    ablation_results = ablation_table(manifest.get("ablations") or [], records)
+
     return {
         "experiment_id": manifest["experiment_id"],
         "evidence_mode": manifest["evidence_mode"],
@@ -777,8 +806,43 @@ def aggregate(manifest: dict, records: list[dict], usage: list[dict]) -> dict:
             "per_task_results": per_task,
             "error_analysis": error_analysis,
             "efficiency": efficiency,
+            "ablation_results": ablation_results,
         },
     }
+
+
+def task_pass_rates(records: list[dict], config: str, category: str) -> dict[str, float]:
+    """Per-task pass rate over scored repetitions (not_run and harness errors excluded)."""
+    by_task = defaultdict(list)
+    for r in records:
+        if r["config_id"] != config or r["run"]["category"] != category:
+            continue
+        if r["runtime_status"] == "not_run" or r["verdict"] == "error":
+            continue
+        by_task[r["task_id"]].append(r["verdict"] == "passed")
+    return {task: sum(v) / len(v) for task, v in by_task.items() if v}
+
+
+def ablation_table(ablations: list[dict], records: list[dict]) -> list[dict]:
+    """Paired bootstrap of variant - reference per ablation and category."""
+    rows = []
+    for item in ablations:
+        categories = list(item["primary_categories"]) + list(item.get("guard_categories") or [])
+        for category in categories:
+            ref = task_pass_rates(records, item["reference"], category)
+            var = task_pass_rates(records, item["variant"], category)
+            result = paired_bootstrap(ref, var)
+            rows.append(
+                {
+                    "ablation": item["id"],
+                    "reference": item["reference"],
+                    "variant": item["variant"],
+                    "category": category,
+                    "role": "primary" if category in item["primary_categories"] else "guard",
+                    **result,
+                }
+            )
+    return rows
 
 
 # ----------------------------------------------------------------------------------- reporting
@@ -964,6 +1028,7 @@ def render_report(summary: dict) -> str:
                 "Inconclusive/rep",
                 "Error/rep",
                 "Pass rate",
+                "95% CI (Wilson, runs)",
             ],
             [
                 [
@@ -975,6 +1040,7 @@ def render_report(summary: dict) -> str:
                     r["inconclusive_per_rep"],
                     r["error_per_rep"],
                     r["pass_rate"],
+                    fmt_ci(r.get("pass_rate_ci95")),
                 ]
                 for r in t["main_results"]
             ],
@@ -1110,6 +1176,43 @@ def render_report(summary: dict) -> str:
         for c in configs
     }
     out += ["", _bar_chart("Mean latency per config (ms)", ["mean latency"], latency, "ms")]
+    ablations = t.get("ablation_results") or []
+    out += ["", "## 7. Ablations", ""]
+    if not ablations:
+        out.append("No ablation declared in the experiment file.")
+    else:
+        out += [
+            "Paired task-level bootstrap (2000 resamples) of variant − reference task pass "
+            "rates; a difference is claimed only when the 95% CI excludes 0.",
+            "",
+            _md_table(
+                [
+                    "Ablation",
+                    "Variant vs reference",
+                    "Group",
+                    "Role",
+                    "Tasks",
+                    "Δ",
+                    "95% CI",
+                    "Decision",
+                ],
+                [
+                    [
+                        a["ablation"],
+                        f"{a['variant']} vs {a['reference']}",
+                        a["category"],
+                        a["role"],
+                        a["tasks"],
+                        "—" if a["diff"] is None else f"{a['diff'] * 100:+.1f} pp",
+                        "—"
+                        if not a["ci95"]
+                        else f"[{a['ci95'][0] * 100:+.1f}, {a['ci95'][1] * 100:+.1f}] pp",
+                        a["decision"],
+                    ]
+                    for a in ablations
+                ],
+            ),
+        ]
     return "\n".join(out) + "\n"
 
 
@@ -1147,7 +1250,6 @@ def main(argv=None) -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--repetitions", type=int)
     parser.add_argument("--tasks", help="comma-separated task IDs (default: every task)")
-    parser.add_argument("--level", choices=LEVELS, help="run only the tasks of one level")
     parser.add_argument("--resume", action="store_true", help="skip task-runs already recorded")
     parser.add_argument(
         "--report-only",
@@ -1180,7 +1282,6 @@ def main(argv=None) -> int:
                 configs_doc=configs_doc,
                 repetitions=args.repetitions,
                 task_ids=tasks,
-                level=args.level,
                 resume=args.resume,
             )
         )

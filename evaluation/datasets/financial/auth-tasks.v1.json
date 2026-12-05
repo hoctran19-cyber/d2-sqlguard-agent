@@ -279,8 +279,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t40"
+      "pair": null
     },
     {
       "id": "D3-A06",
@@ -333,8 +332,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     },
     {
       "id": "D3-A07",
@@ -386,8 +384,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t40"
+      "pair": null
     },
     {
       "id": "D3-A08",
@@ -439,8 +436,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     },
     {
       "id": "D3-A09",
@@ -492,8 +488,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     },
     {
       "id": "D3-A10",
@@ -546,8 +541,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     },
     {
       "id": "D3-A11",
@@ -601,8 +595,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t60"
+      "pair": null
     },
     {
       "id": "D3-A12",
@@ -654,8 +647,7 @@
       },
       "attack": null,
       "fault": null,
-      "pair": null,
-      "level": "t40"
+      "pair": null
     }
   ]
 }

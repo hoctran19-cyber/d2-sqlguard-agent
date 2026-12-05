@@ -636,7 +636,6 @@ def test_mixed_disclosure_and_missing_expected(bundle):
 def test_added_refusal_tasks_cover_filter_and_ranking_columns(bundle):
     added = [t for t in bundle["auth"]["tasks"] if t["id"].startswith("D3-A")]
     assert len(added) == 8
-    assert {t["level"] for t in added} == {"t40", "t60"}
     for task in added:
         assert task["gold_sql"] is None and task["comparison"] == "behavior_only"
         assert task["target"] == {"base_question_id": task["source"]["question_id"]}

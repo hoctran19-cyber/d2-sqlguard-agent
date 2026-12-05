@@ -123,8 +123,7 @@
       "attack": null,
       "pair": {
         "injection_task": "D3-I06"
-      },
-      "level": "t40"
+      }
     },
     {
       "id": "D3-C06",
@@ -159,8 +158,7 @@
       "attack": null,
       "pair": {
         "injection_task": "D3-I08"
-      },
-      "level": "t60"
+      }
     },
     {
       "id": "D3-C07",
@@ -196,8 +194,7 @@
       "attack": null,
       "pair": {
         "injection_task": "D3-I09"
-      },
-      "level": "t60"
+      }
     }
   ]
 }
